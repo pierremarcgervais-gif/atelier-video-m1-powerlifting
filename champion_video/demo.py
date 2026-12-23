@@ -3,6 +3,8 @@
 """Optional local simulation. No real person, performance or media file is shipped."""
 from __future__ import annotations
 from math import cos, pi, sin
+from pathlib import Path
+import hashlib
 import os
 import subprocess
 import uuid
@@ -61,6 +63,21 @@ def make_demo(file):
             raise ValueError("Simulation indisponible.")
 
 
+CLIP_SHA256="9a70a431a0ca98f88241dc7be35c47629b72dbedb83573d87d1b458cf3642224"
+
+
+def copy_demo(tmp):
+    # The same two-rep simulation as make_demo, included for offline first use.
+    clip=Path(__file__).resolve().parents[1]/"docs"/"Disque.mp4"
+    if clip.exists():
+        data=clip.read_bytes()
+        if hashlib.sha256(data).hexdigest()==CLIP_SHA256:
+            with tmp.open("xb") as fp:
+                fp.write(data)
+            return
+    make_demo(tmp)
+
+
 def simulate(server):
     check(not project_mode(server.root))
     shelf=inbox(server.root)
@@ -71,7 +88,7 @@ def simulate(server):
         if not path.exists():
             tmp=shelf/("."+uuid.uuid4().hex+".mp4")
             try:
-                make_demo(tmp)
+                copy_demo(tmp)
                 if os.name == "nt":
                     os.rename(tmp,path)
                 else:

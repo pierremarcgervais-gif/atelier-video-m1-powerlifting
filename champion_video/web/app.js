@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
 // SPDX-License-Identifier: GPL-3.0-only
+import {showPassages} from './passages-view.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
 import {trialInterface,concealed} from './validation.js';
 const release='2.0'; // Version du calcul de vitesse, indépendante du numéro de distribution.
@@ -1027,17 +1028,18 @@ function syncModal(){
  ${btn('close','Terminé','','primary')}</div>`);
 }
 function help(){
- openModal('Prise en main · 2.0.1',`<div class="stack">
+ openModal('Prise en main · 2.1.0',`<div class="stack">
  ${group('1 · Ouvrir une série','<p>Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.</p>')}
  ${group('2 · Suivre puis contrôler','<p>La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.</p>')}
  ${group('3 · Vérifier les vitesses','<p>Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.</p>')}
  ${group('4 · Comparer et annoter','<p>Comparer ouvre B, puis + Vue C permet d’aligner trois séries ou trois répétitions. Pour le coach, sélectionne deux passages dans Exporter. Aligne-les avec le bouton de liaison. La grille IPF mémorise tes observations. Notes rattache un commentaire à l’image de A.</p>')}
+ ${group('Passages · Revoir la montée à hauteur égale','<p>Ouvre Passages sur une série avec deux montées suivies. Clique sur un quart de la montée et déplace le curseur de hauteur. Durée compare les temps. Part du temps distingue un changement de rythme local d’une montée globalement plus lente. Garde une note à l’image choisie ou exporte une fiche PNG sans vidéo ni nom.</p>')}
  ${group('5 · Valider la précision','<p>Validation masque les vitesses des futures séances. Dans Mesures, vérifie la charge, les montées et la calibration. Fige ta prévision. Choisis ensuite la série RepOne par son numéro. Le bilan distingue la prévision et les calculs qui utilisent les autres répétitions de la série. L’import CSV et les sauvegardes privées se trouvent dans Validation.</p>')}
  ${group('Commandes','<p><kbd>Espace</kbd> Lecture · <kbd>←</kbd> <kbd>→</kbd> Une image · <kbd>Maj</kbd> + flèche Dix images · <kbd>B</kbd> Boucle · <kbd>N</kbd> Note · <kbd>Échap</kbd> Annuler le tracé</p><p>Double-clic pour zoomer. Maj + molette pour ajuster. Clique sur la courbe pour revoir un instant.</p>')}
  <div class="group">
  <strong>Licence et gratuité</strong>
  <p>© 2026 pierremarcgervais-gif · GPL-3.0-only · Sans garantie dans les limites prévues par la loi. Tu peux modifier et redistribuer ce logiciel selon la GPL. Les versions officielles resteront gratuites, avec leur code source.</p>
- <p><a href="/license" target="_blank" rel="noopener">Licence complète</a> · <a href="/engagement" target="_blank" rel="noopener">Engagement de gratuité</a> · <a href="/tiers" target="_blank" rel="noopener">Composants tiers</a> · <a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">Sources sur GitHub</a></p>
+ <p><a href="/license" target="_blank" rel="noopener">Licence complète</a> · <a href="/engagement" target="_blank" rel="noopener">Engagement de gratuité</a> · <a href="/tiers" target="_blank" rel="noopener">Composants tiers</a> · <a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v2.1.0" target="_blank" rel="noopener noreferrer">Sources sur GitHub</a></p>
  </div>
  <p>Le suivi 2D et la posture sont des estimations. Une vue masquée ne permet pas de valider une répétition. Aucune donnée n’est publiée par l’atelier.</p></div>`);
 }
@@ -1202,7 +1204,7 @@ async function handle(actName,d){
   close();progress('Préparation du disque simulé',30);
   try{
    const result=await api('demo',{});await refresh();await openVideo(result.id);
-   message('Simulation · Le disque de 450 mm effectue deux montées de 72 cm.');
+   message('Simulation · Après la détection, ouvre Passages pour comparer les deux montées.');
   }finally{$('#busy').hidden=true}
   return;
  }
@@ -1224,6 +1226,18 @@ async function handle(actName,d){
  if(!A)return library('A');
  const r=rep(p);
  switch(actName){
+ case 'passages':{
+  cancelAdding();cancelDraw();
+  const key=A.meta.id,revision=A.state.rev;
+  return showPassages(A,{openModal,download,message,note:(index,frame,text)=>{
+   if(draft.trim()){close();switchTab('notes');message('Enregistre la note en cours avant d’en créer une autre.');return}
+   if(A.meta.id!==key||A.state.rev!==revision||dirty){close();message('La série a changé. Rouvre Passages.',true);return}
+   close();selectRep(A,index);jump(frame,A);
+   kind='Observation';draft=text;bound={f:frame,time:sec(A),id:crypto.randomUUID().replaceAll('-',''),rep:index+1};
+   switchTab('notes');const field=$('#noteText');field.focus();field.setSelectionRange(text.length,text.length);
+  }});
+ }
+ case 'pass-repair':close();focus='A';return switchTab('markers');
  case 'export':return exportDialog();
  case 'coach':return exportCoach();
  case 'png':case 'md':case 'csv':return exportNow(actName);

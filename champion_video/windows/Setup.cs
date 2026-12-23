@@ -16,7 +16,7 @@ class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="2.0.1";
+    const string Version="2.1.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();

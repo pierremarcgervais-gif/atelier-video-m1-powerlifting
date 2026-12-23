@@ -1,4 +1,10 @@
-# Atelier vidéo M1 · 2.0.1
+# Atelier vidéo M1 · 2.1.0
+
+## 2.1.0 · Passages
+
+Le 23 décembre 2026, la vue Passages ajoute une comparaison à hauteur relative égale dans la série A. Pour le squat, le bench et le deadlift, tu peux comparer les durées par quart et la répartition du temps entre deux montées. Les images incertaines sont signalées. La simulation est intégrée pour démarrer sans se filmer.
+
+Tu peux préparer une observation à l’image sélectionnée et enregistrer un graphique sans vidéo ni renseignements personnels. Le choix RepOne, les calculs de vélocité et le format du carnet restent ceux de la 2.0. Avant une mise à jour, sauvegarde tes données, ferme la console, puis réinstalle au même emplacement. L’installateur Windows x64 est non signé.
 
 ## 2.0.1 · Diffusion communautaire
 

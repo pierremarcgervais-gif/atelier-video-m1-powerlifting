@@ -1,10 +1,21 @@
-# Atelier vidéo M1 · 2.0.1
+# Atelier vidéo M1 · 2.1.0
 
 Un outil gratuit pour analyser localement des séries de squat, de bench press et de deadlift sur PC Windows x64. Aucun compte requis. Les mesures et les notes restent dans ton installation personnelle.
 
-## 2.0.1 · Une édition gratuite sous GPL
+## 2.1 · Pourquoi la dernière répétition paraît-elle plus lente ?
 
-Toutes les versions officielles resteront gratuites, installateur et sources compris. Tu peux consulter le texte de la licence et l’engagement de gratuité dans l’aide de l’atelier, même hors ligne. Cette mise à jour du 23 décembre 2026 ajoute les mentions de diffusion. Les calculs restent ceux de la version 2.0.0.
+Ouvre **Passages** dans une série A de deux montées ou plus. Choisis ta référence à gauche et une autre répétition à droite. Change la hauteur avec le curseur. Les images réelles les plus proches de cette hauteur relative apparaissent ensemble. Vérifie la position des hanches, des genoux et de la barre sans confondre la hauteur avec le temps écoulé.
+
+- **Durée** compare en millisecondes le temps consacré à chaque quart de hauteur. Une valeur positive signifie que la répétition comparée y passe plus de temps.
+- **Part du temps** compare la fraction de chaque montée consacrée à cette zone. Passer de 20 % à 25 % vaut +5 points. Un ralentissement uniforme laisse les parts inchangées.
+- **Voir l’écart** ramène au quart où l’écart positif est le plus grand parmi ceux que la vidéo distingue. Clique sur une case pour voir le passage. **Noter cette image** prépare une observation que tu peux compléter et sauvegarder dans ton carnet.
+- **Fiche PNG** crée un graphique avec le mouvement, les numéros de répétition, les durées et leurs écarts. Il ne contient aucune image de ta vidéo, aucune donnée RepOne, note, charge, date ou identité. Aucun envoi automatique.
+
+Le calcul utilise les instants de présentation vidéo entre la poussée et la fin. La pause au bench et la descente sont exclues. Les premiers franchissements des quarts sont interpolés. Le symbole ≈ signale une différence à confirmer avec la résolution temporelle, un suivi fragile ou un écart de course supérieur à 12 %. Les bornes de chaque franchissement encadrent le temps estimé entre deux images. Elles ne couvrent pas une erreur de pointage ou un mauvais choix de début et de fin. Les courses incomplètes ou trop peu suivies sont mises de côté avec une explication. Le seuil de 12 % aide à la relecture et ne juge pas une répétition. Ni étalonnage ni capteur requis.
+
+## Gratuité et licence
+
+Toutes les versions officielles resteront gratuites, installateur et sources compris. Tu peux consulter le texte de la licence et l’engagement de gratuité dans l’aide de l’atelier, même hors ligne. Les calculs de vélocité restent ceux de la version 2.0.0.
 
 Copyright © 2026 pierremarcgervais-gif. Le code original est sous GNU GPL version 3 uniquement (`GPL-3.0-only`), sans garantie dans les limites prévues par la loi. Tu peux le modifier et le redistribuer conformément à la GPL. Lis `LICENSE.txt` dans le dossier installé ou `LICENSE` à la racine des sources, ainsi que `ENGAGEMENT.md` et `TIERS.md`.
 
@@ -107,4 +118,4 @@ python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/2.0.1`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/2.1.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

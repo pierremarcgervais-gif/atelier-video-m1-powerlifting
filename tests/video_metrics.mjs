@@ -280,3 +280,97 @@ test('Profil sumo à deux durées · pas de cible, repli, variantes',()=>{
  meta.profile.dates.push(meta.date);assert.equal(get(),null);
 });
 
+import {passageMap, crossing, contrast, reviewText} from '../champion_video/web/passages.js';
+import {drawSheet} from '../champion_video/web/passages-view.js';
+
+function fixture(durations=[[250,250,250,250],[500,500,500,500]]){
+ const state={points:[],segments:[]},info={pts:[],h:1000,w:1000};
+ let t=0;
+ for(const parts of durations){
+  const push=info.pts.length;
+  const add=y=>{state.points.push([300,800-y*400,.99]);info.pts.push(t)};
+  add(0);
+  for(let k=0;k<4;k++){
+   for(let j=1;j<=20;j++){
+    t+=parts[k]/20000;
+    add((k+j/20)/4);
+   }
+  }
+  state.segments.push({push,top:push+80,status:'complete'});
+  t+=.8;
+ }
+ return {state,info,map:()=>passageMap(state,info)};
+}
+
+test('Same course at half speed changes duration, not the share of time',()=>{
+ const [a,b]=fixture().map();
+ const abs=contrast(b,a), rel=contrast(b,a,'share');
+ assert.equal(Math.round(abs.total),1000);
+ assert.ok(abs.parts.every(p=>Math.round(p.delta)===250&&p.clear));
+ assert.ok(rel.parts.every(p=>Math.abs(p.delta)<1e-7&&!p.clear));
+ assert.equal(rel.peak,null);
+ assert.equal(crossing(a,0).frame,0);
+ assert.equal(crossing(b,100).frame,161);
+ assert.equal(crossing(b,50).frame,121);
+});
+test('Local slowing is distinguished from an overall change of tempo',()=>{
+ const [a,b]=fixture([[250,250,250,250],[220,530,250,250]]).map();
+ const rel=contrast(b,a,'share');
+ assert.equal(rel.peak,1);
+ assert.equal(Math.round(rel.parts[1].delta*10),174);
+ assert.equal(contrast(b,a).peak,1);
+ assert.ok(reviewText(b,a,37,'share').includes('R2 comparée à R1'));
+ assert.ok(reviewText(b,a,37,'share').includes('+17,4 pt'));
+});
+test('First crossing uses the real timestamp even on an irregular recording',()=>{
+ const x=fixture();x.state.points[20][1]=702;
+ x.info.pts[21]=.27;
+ const a=x.map()[0], hit=crossing(a,25);
+ assert.ok(Math.abs(hit.time-(.25+.02*2/7))<1e-8);
+ assert.equal(hit.frame,20);
+ assert.ok(Math.abs(a.parts.reduce((s,p)=>s+p.duration,0)-a.total)<1e-9);
+});
+test('No inference across gaps, unreliable frames or downward resets',()=>{
+ for(const edit of [
+  o=>o.state.points[16]=null, o=>o.state.points[6][1]+=45,
+  o=>o.state.points[12][0]+=132, o=>o.info.pts[65]+=.2,
+  o=>o.info.pts[3]=o.info.pts[2], o=>o.state.points[11][1]=NaN,
+  o=>o.state.points.slice(0,24).forEach(p=>p[2]=.5),
+  o=>o.state.segments[0].status='short', o=>o.state.segments[0].status='skip',
+  o=>o.state.segments[0].status='partial',o=>o.state.segments[0].top=6
+ ]){
+  const x=fixture();edit(x);assert.ok(x.map()[0].reason);assert.ok(x.map()[1].parts);
+ }
+});
+test('No highlighted segment when amplitude, resolution or confidence are limiting',()=>{
+ const x=fixture();
+ x.state.points[8][2]=.5;
+ let [a,b]=x.map();
+ assert.ok(contrast(a,b).warning);
+ assert.equal(contrast(b,a).peak,null);
+ x.state.points[8][2]=.99;
+ x.state.points.slice(0,81).forEach(p=>p[1]=800-(800-p[1])*.78);
+ [a,b]=x.map();
+ assert.match(contrast(b,a).warning,/12 %/);
+ [a,b]=fixture([[250,250,250,250],[251,250,250,250]]).map();
+ assert.ok(contrast(b,a).parts.every(v=>!v.clear));
+});
+test('All five reps, including the fifth, keep their original index after one exclusion',()=>{
+ const x=fixture(Array.from({length:5},()=>[250,250,250,250]));
+ x.state.segments[1].status='skip';
+ x.state.segments[4].status='review';
+ const rows=x.map().filter(r=>!r.reason);
+ assert.deepEqual(rows.map(r=>r.index),[0,2,3,4]);
+ assert.equal(crossing(rows.at(-1),100).frame,x.state.segments[4].top);
+ assert.ok(rows.at(-1).review);
+});
+test('Sheet exports only explicit numerical fields, without a photo or any free text',()=>{
+ const [a,b]=fixture().map(),lines=[];
+ const ctx={fillRect(){},fillText(s){lines.push(s)}};
+ Object.assign(b,{notes:'PRIVATE_NOTE',email:'PRIVATE_EMAIL',source:'PRIVATE_PATH',weight:'PRIVATE_WEIGHT'});
+ drawSheet({getContext(){return ctx}},b,a,'PRIVATE_LIFT',true);
+ assert.ok(!lines.join(' ').includes('PRIVATE_'));
+ assert.match(lines.join(' '),/Simulation/);
+ assert.match(lines.join(' '),/\+1000 ms/);
+});
+

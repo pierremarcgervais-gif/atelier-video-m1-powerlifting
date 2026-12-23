@@ -11,20 +11,22 @@ import zipfile
 WIN=Path(__file__).resolve().parent
 SRC=WIN.parent
 ROOT=SRC.parent
-VERSION="2.0.1"
+VERSION="2.1.0"
 FILES=["__init__.py","__main__.py","media.py","motion.py","automatic.py","calibration.py","library.py","imports.py",
        "notebook.py","install.py","server.py","bootstrap.py","render.py","demo.py",
-       "web/index.html","web/app.js","web/metrics.js","web/precision.js","web/model.js","web/validation.js","web/benchmarks.js","validation.py","repone.py","snapshots.py","web/reliability.js","web/app.css"]
+       "web/index.html","web/app.js","web/metrics.js","web/passages.js","web/passages-view.js","web/precision.js","web/model.js","web/validation.js","web/benchmarks.js","validation.py","repone.py","snapshots.py","web/reliability.js","web/app.css"]
 APP={"champion_video/"+name:SRC/name for name in FILES}
 APP.update({name:WIN/name for name in ["packages.tsv","Ouvrir Atelier video.cmd","README.md"]})
 NOTICES={"LICENSE.txt":ROOT/"LICENSE","ENGAGEMENT.md":ROOT/"ENGAGEMENT.md","TIERS.md":ROOT/"TIERS.md"}
 APP.update(NOTICES)
-DOCS={name:ROOT/"docs"/name for name in ("Apercu.png","Simulation.mp4","BIENVENUE.html","NOTES-DE-VERSION.md")}
+APP["docs/Disque.mp4"]=ROOT/"docs/Disque.mp4"
+DOCS={name:ROOT/"docs"/name for name in ("Apercu.png","Passages.png","Simulation.mp4","BIENVENUE.html","NOTES-DE-VERSION.md")}
 SOURCE={"champion_video/"+name:SRC/name for name in FILES}
 SOURCE.update({"champion_video/windows/"+name:WIN/name for name in
                ["packages.tsv","Ouvrir Atelier video.cmd","README.md","Setup.cs","build.py","ignore.txt"]})
 SOURCE.update({name:ROOT/name for name in ["LICENSE","ENGAGEMENT.md","TIERS.md","README.md","ENGLISH.md",
               ".gitignore",".gitattributes",".github/ISSUE_TEMPLATE/idee.md",".github/ISSUE_TEMPLATE/probleme.md"]})
+SOURCE["docs/Disque.mp4"]=ROOT/"docs/Disque.mp4"
 SOURCE.update({"docs/"+name:path for name,path in DOCS.items()})
 SOURCE.update({"tests/"+name:ROOT/"tests"/name for name in ["test_atelier_video.py","video_metrics.mjs"]})
 OUT=ROOT/"dist"/"Atelier-Video"/VERSION

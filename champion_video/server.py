@@ -30,6 +30,8 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/benchmarks.js": ("benchmarks.js", "text/javascript"),
           "/validation.js": ("validation.js", "text/javascript"),
           "/model.js": ("model.js", "text/javascript"),
+          "/passages.js": ("passages.js", "text/javascript"),
+          "/passages-view.js": ("passages-view.js", "text/javascript"),
           "/precision.js": ("precision.js", "text/javascript"),
           "/metrics.js": ("metrics.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
 

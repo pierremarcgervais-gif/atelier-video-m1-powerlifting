@@ -2,17 +2,19 @@
 
 [Français](README.md) · Free desktop video review for powerlifters. The app interface is in French. No account or bar speed sensor required.
 
-## [Download the Christmas edition · Windows x64 ZIP](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v2.0.1/Cadeau-de-Noel-Atelier-Video-M1-2.0.1.zip)
+## [Download the Christmas edition · Windows x64 ZIP](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v2.1.0/Cadeau-de-Noel-Atelier-Video-M1-2.1.0.zip)
 
-1. Open **Releases → v2.0.1 → Assets** on the repository page. Download **`Cadeau-de-Noel-Atelier-Video-M1-2.0.1.zip`**. The automatic *Source code* archives are for developers.
+1. Open **Releases → v2.1.0 → Assets** on the repository page. Download **`Cadeau-de-Noel-Atelier-Video-M1-2.1.0.zip`**. The automatic *Source code* archives are for developers.
 2. [Check the SHA‑256 hash](README.md#vérifier-le-téléchargement) and the source of your download. The installer is unsigned. Keep Windows protections enabled. If the file is blocked or you cannot verify it, stop.
 3. Choose **Extract all**, open **BIENVENUE.html** and run the Windows x64 installer. Click **Installer** then **Ouvrir**. Setup needs an internet connection and downloads about 150 MB. Keep the local console open while you review your sets in Edge or Chrome. You can work offline after installation.
 
-[![Two simulated reps with different speeds](docs/Apercu.png)](docs/Apercu.png)
+[![Two simulated reps with different speeds](docs/Passages.png)](docs/Passages.png)
 
 ## Try two reps without filming yourself
 
-Click **Essayer la simulation** and wait for both reps. Select **Comparer**, load the same set on the right and pick **R2**. Use the arrow keys to step through the lift, **Space** to play and **N** to add a note.
+Click **Essayer la simulation** and wait for both reps. Open **Passages**. Pick a reference rep and a comparison rep. Drag the **Hauteur** slider to compare the nearest recorded frames at equal relative bar height. **Durée** shows extra time in each quarter. **Part du temps** compares the share of total ascent time in percentage points. The ≈ symbol flags differences that need review. **Fiche PNG** saves a chart without footage, names, dates, weights or personal notes. **Noter cette image** drafts a note at the selected frame.
+
+To compare different videos, select **Comparer**, load the same set on the right and pick **R2**. Use the arrow keys to step through the lift, **Space** to play and **N** to add a note.
 
 | In the app | What to do |
 | --- | --- |

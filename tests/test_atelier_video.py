@@ -182,6 +182,24 @@ class Lab(unittest.TestCase):
         cls.thread=threading.Thread(target=cls.srv.serve_forever,daemon=True)
         cls.thread.start()
 
+    def test_bundled_two_rep_demo(self):
+        from champion_video.demo import copy_demo, CLIP_SHA256
+        import hashlib
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            target=Path(folder)/"sample.mp4"
+            copy_demo(target)
+            self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(), CLIP_SHA256)
+            self.assertEqual(len(frame_times(target)[0]),378)
+
+    def test_passages_assets_offline(self):
+        for name in ("passages.js", "passages-view.js"):
+            with self.subTest(name=name), urlopen(self.srv.base+"/"+name,timeout=5) as response:
+                self.assertEqual(response.headers.get_content_type(),"text/javascript")
+                self.assertEqual(response.read(), (ROOT/"champion_video/web"/name).read_bytes())
+        with urlopen(self.srv.base+"/",timeout=5) as response:
+            self.assertIn(b'id="passagesBtn"',response.read())
+
     def test_license_available_offline(self):
         for route, name in [("/license", "LICENSE"), ("/engagement", "ENGAGEMENT.md"), ("/tiers", "TIERS.md")]:
             with self.subTest(route=route), urlopen(self.srv.base+route,timeout=5) as response:
