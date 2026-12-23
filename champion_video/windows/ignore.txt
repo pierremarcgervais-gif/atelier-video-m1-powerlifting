@@ -1,0 +1,13 @@
+.runtime/
+data/
+outputs/
+dist/
+videos/
+__pycache__/
+*.pyc
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.csv

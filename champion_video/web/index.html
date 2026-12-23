@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 pierremarcgervais-gif -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier vidéo M1 · 2.0.1</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 54 27" width="47" height="26" fill="currentColor" aria-hidden="true"><path d="M0 26 7 1h8l3 13L28 1h8l-7 25h-7l3.6-13-8 10h-4L11 13 7.5 26Zm34-18 9-7h9l-7 25h-8L42 9l-4 2Z"/></svg><strong>Atelier vidéo</strong><span class="release">2.0.1</span></div>
+  <nav><button data-act="library" data-icon="library">Bibliothèque <span id="count"></span></button><button data-act="book" data-icon="book">Carnet</button><button data-act="validation">Validation <span id="pending"></span></button></nav>
+  <span id="saved" role="status">Session locale</span>
+  <button class="icon" data-act="help" title="Aide, raccourcis et licence" data-icon="help"></button>
+  <button data-act="export" data-icon="download">Exporter</button>
+</header>
+<main>
+  <div class="titleRow">
+    <div><div class="kicker" id="context">CHAMPION M1</div><h1 id="title">Chargement de la bibliothèque…</h1></div>
+    <div class="right">
+      <button data-act="library" data-slot="A" data-icon="film">Changer de série</button>
+      <button id="compare" data-act="compare" data-icon="split">Comparer</button>
+      <button data-act="third" hidden>+ Vue C</button>
+    </div>
+  </div>
+  <div class="desk">
+    <div id="lab">
+      <div class="tools">
+        <div id="overlays">
+          <button data-act="trail" data-icon="trail" title="Afficher ou masquer la trajectoire">Trajectoire</button>
+          <button data-act="pose" data-icon="body" title="Estimation locale des articulations">Posture</button>
+          <button data-act="draw" data-icon="angle" title="Angles, lignes et repères IPF">Tracer</button>
+          <button data-act="zoom" data-icon="zoom" title="Zoom centré ou choisi sur la vidéo">Zoom</button>
+        </div>
+        <div><button id="sync" data-act="sync" data-icon="link">Point bas</button>
+          <button class="icon" data-act="full" data-icon="full" title="Plein écran"></button>
+        </div>
+      </div>
+      <div id="screens">
+        <div id="A" class="screen" data-id="A"></div>
+        <div id="B" class="screen" data-id="B" hidden></div>
+        <div id="C" class="screen" data-id="C" hidden></div>
+        <div id="prompt" hidden></div>
+      </div>
+      <div id="playback">
+        <div id="repRow">
+          <button id="mode" data-act="mode" title="Revoir la vidéo du début à la fin (V)">Vidéo entière</button>
+          <div id="reps"></div>
+          <button data-act="newrep" id="addRep" title="Ajouter une répétition dans la vidéo entière (R)">+ Rép.</button>
+          <button id="detection" data-act="rescan" title="Détection des répétitions de la série A"></button>
+        </div>
+        <div id="finder" hidden></div>
+        <div class="timeBar">
+          <span id="clock">0,000</span><div id="ruler"><div id="bands"></div><input type="range" id="scrub" aria-label="Image dans la vidéo A" min="0" max="1" value="0"></div><span id="end">0,000 s</span>
+        </div>
+        <div class="transport">
+          <div><button data-act="mute" data-icon="mute" class="icon" title="Son de la vidéo A"></button><button data-act="loop" data-icon="loop" class="icon" title="Lecture en boucle"></button></div>
+          <div>
+            <button data-act="rewind" data-icon="rewind" class="icon" title="Revenir au début du passage"></button>
+            <button data-act="prev" data-icon="prev" class="icon" title="Image précédente (←)"></button>
+            <button data-act="play" data-icon="play" id="play" title="Lire ou suspendre (espace)" class="icon"></button>
+            <button data-act="next" data-icon="next" class="icon" title="Image suivante (→)"></button>
+            <button data-act="end" data-icon="end" class="icon" title="Fin du passage"></button>
+          </div>
+          <select id="speed" aria-label="Vitesse de lecture">
+            <option value=".1">0,1×</option><option value=".25">0,25×</option><option value=".5" selected>0,5×</option><option value=".75">0,75×</option><option value="1">1×</option><option value="1.5">1,5×</option>
+          </select>
+        </div>
+      </div>
+      <div id="plotWrap">
+        <div class="spread"><div class="seg"><button data-act="height">Hauteur</button><button data-act="velocity">Vélocité</button></div><div id="readout"></div></div>
+        <canvas id="plot" aria-label="Courbes de la barre. Clique pour te déplacer."></canvas>
+      </div>
+    </div>
+    <aside>
+      <div id="tabs" role="navigation" aria-label="Outils d’analyse">
+        <button data-tab="measures">Mesures</button><button data-tab="markers">Repères</button><button data-tab="ipf">IPF</button><button data-tab="notes">Notes</button>
+      </div>
+      <div id="panel"></div>
+    </aside>
+  </div>
+</main>
+<dialog id="modal"><div class="modalHead"><h2></h2><button class="icon" data-act="close" data-icon="close" title="Fermer"></button></div><div id="content"></div></dialog>
+<div id="busy" hidden role="status"><div><b id="job"></b><progress max="100"></progress><p id="jobDetail"></p><button data-act="cancel">Retour à l’atelier</button></div></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

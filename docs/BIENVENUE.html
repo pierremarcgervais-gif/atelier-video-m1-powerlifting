@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 pierremarcgervais-gif -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:">
+<title>Atelier vidéo M1 · Joyeux Noël</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#c4f765;--sky:#74d6ff;--text:#f4f6f7;--line:#34393d;--sub:#b6c0c9}
+body{background:#101215;color:var(--text);margin:auto;padding:0 5vw 3em;max-width:1500px;font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+header,footer,figcaption{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--line);font-weight:600}
+header b{color:var(--green);font-size:28px;font-style:italic;letter-spacing:-2px;line-height:1;margin-right:12px}
+.small,figcaption,footer{font-size:14px;color:var(--sub)}
+main{display:grid;grid-template-columns:1fr 1.32fr;gap:5vw;align-items:center;padding:clamp(38px,5vw,82px) 0}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--green);font-weight:700}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(42px,4.7vw,80px);line-height:1.03;letter-spacing:-.05em;font-weight:680;margin:.32em 0}
+h1 span{color:var(--green)}
+.lead{font-size:clamp(16px,1.2vw,20px);color:#d1d8de;max-width:35em}
+a{color:var(--sky);text-underline-offset:.22em}
+.button{display:inline-block;padding:.8em 1.25em;border-radius:7px;color:#11170c;text-decoration:none;font-weight:700;background:var(--green);margin:1.45em 0 .6em}
+.button:hover{background:#e1ffaa}
+img,video{width:100%;display:block;border-radius:12px;border:1px solid var(--line)}
+figcaption{padding-top:.75em}figcaption b{color:var(--green)}
+section{border-top:1px solid var(--line);padding:36px 0}
+h2{font-size:30px;line-height:1.2;letter-spacing:-.025em}
+ol{display:grid;list-style:none;grid-template-columns:repeat(3,1fr);gap:4vw;padding:0;margin:2em 0 0;counter-reset:steps}
+li{counter-increment:steps;color:var(--sub)}
+li:before{display:block;content:counter(steps,decimal-leading-zero);font:15px Consolas,monospace;color:var(--green)}
+strong{color:var(--text);font-weight:600}
+li b{display:block;color:var(--text);font-size:21px;margin:.4em 0}
+aside{background:#191d21;border:1px solid var(--line);padding:1.3em;border-radius:8px;color:#c8d0d7;font-size:15px;margin-top:2em}
+.exemple p{color:var(--sub);margin:.7em 0 1.4em}
+code{font-size:.94em;overflow-wrap:anywhere}
+footer{padding-top:1.5em;border-top:1px solid var(--line)}
+@media(max-width:850px){main,ol{grid-template-columns:1fr;gap:2em}header{font-size:14px}.small{font-size:13px}}
+</style>
+</head>
+<body>
+<header><span><b>M1</b> Atelier vidéo</span><span class="small">Windows x64 &nbsp; / &nbsp; Version 2.0.1</span></header>
+<main>
+<div>
+<p class="eyebrow">Pour les passionnés de powerlifting</p>
+<h1>Joyeux Noël.<br><span>À toi de lever.</span></h1>
+<p class="lead">Regarde où ta barre ralentit. Mesure tes vitesses et vérifie-les avec RepOne. Aligne jusqu’à trois répétitions et prépare deux extraits pour ton coach, avec ou sans capteur.</p>
+<a class="button" href="#installer">Installer sur mon PC &nbsp; ↓</a>
+<div class="small">Gratuit &nbsp; · &nbsp; Sans compte &nbsp; · &nbsp; RepOne facultatif</div>
+</div>
+<figure><a href="Apercu.png"><img src="Apercu.png" width="1500" height="970" style="height:auto" alt="Deux répétitions simulées, leurs trajectoires et leurs courbes de vélocité."></a>
+<figcaption><span>Une série simulée &nbsp; · &nbsp; <b>R1</b> et <span style="color:var(--sky)">R2</span></span><a href="#exemple">Voir le ralenti ↓</a></figcaption></figure>
+</main>
+<section id="installer">
+<h2>De la première ouverture au premier tracé</h2>
+<ol>
+<li><b>Extrais le cadeau</b>Choisis <strong>Extraire tout</strong> dans Windows. Dans le dossier extrait, repère <code>Atelier-Video-M1-2.0.1-Windows-x64.exe</code>.</li>
+<li><b>Installe l’atelier</b>Une fois le fichier vérifié, double-clique dessus et choisis <strong>Installer</strong>. Prévois environ 150 Mo de téléchargement. Clique sur <strong>Ouvrir</strong> et garde la console ouverte.</li>
+<li><b>Essaie la simulation</b>Dans Chrome ou Edge, clique sur <strong>Essayer la simulation</strong>. Laisse l’atelier repérer les deux montées du disque. Avec <strong>Comparer</strong>, choisis la même série et place R2 à droite.</li>
+</ol>
+<aside><strong>Avant l’installation</strong> &nbsp; L’installateur est non signé. Vérifie son origine et compare son empreinte au <a href="SHA256SUMS.txt">fichier SHA-256</a>. Si Windows signale un risque, garde ses protections actives. Les sources et le <a href="README.md">guide complet</a> accompagnent le cadeau. Tes séances et tes notes restent sur ton PC.</aside>
+</section>
+<section class="exemple" id="exemple">
+<h2>Les deux disques remontent-ils ensemble ?</h2>
+<p>Au point bas, les deux images sont synchronisées. Suis le disque bleu à droite pendant la montée. C’est un exemple d’export en lecture à 0,5×.</p>
+<video preload="auto" controls muted playsinline loop aria-label="Extrait simulé de deux montées de vitesses différentes" src="Simulation.mp4">Ouvrir la <a href="Simulation.mp4">simulation vidéo</a>.</video>
+</section>
+<section id="libre">
+<h2>Un cadeau qui reste gratuit</h2>
+<p>Toutes les versions officielles d’Atelier vidéo M1 resteront gratuites, avec leur code source. Tu peux utiliser, étudier, modifier et partager le logiciel selon la GNU GPL version 3 uniquement.</p>
+<p><a href="LICENSE.txt">Licence GPL‑3.0</a> &nbsp; · &nbsp; <a href="ENGAGEMENT.md">Engagement de gratuité</a> &nbsp; · &nbsp; <a href="Atelier-Video-M1-2.0.1-Sources.zip">Code source</a> &nbsp; · &nbsp; <a href="TIERS.md">Composants tiers</a></p>
+<p class="small">Copyright © 2026 pierremarcgervais-gif · Logiciel proposé sans garantie, dans les limites prévues par la loi.</p>
+</section>
+<footer><span>Atelier vidéo M1 · Aide à la revue technique, sans verdict officiel IPF.</span><a href="NOTES-DE-VERSION.md">Lire les notes de version</a></footer>
+</body>
+</html>

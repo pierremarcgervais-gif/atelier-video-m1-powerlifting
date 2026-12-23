@@ -1,0 +1,7 @@
+python	4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3	https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+av	f49243b1d27c91cd8c66fdba90a674e344eb8eb917264f36117bf2b6879118fd	https://files.pythonhosted.org/packages/c8/b9/275df9607f7fb44317ccb1d4be74827185c0d410f52b6e2cd770fe209118/av-16.1.0-cp312-cp312-win_amd64.whl
+numpy	86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa	https://files.pythonhosted.org/packages/2d/57/8aeaf160312f7f489dea47ab61e430b5cb051f59a98ae68b7133ce8fa06a/numpy-2.3.5-cp312-cp312-win_amd64.whl
+opencv-python-headless	77a82fe35ddcec0f62c15f2ba8a12ecc2ed4207c17b0902c7a3151ae29f37fb6	https://files.pythonhosted.org/packages/4a/90/b338326131ccb2aaa3c2c85d00f41822c0050139a4bfe723cfd95455bd2d/opencv_python_headless-4.13.0.92-cp37-abi3-win_amd64.whl
+imageio-ffmpeg	02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a	https://files.pythonhosted.org/packages/2c/c6/fa760e12a2483469e2bf5058c5faff664acf66cadb4df2ad6205b016a73d/imageio_ffmpeg-0.6.0-py3-none-win_amd64.whl
+pose	5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1	https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+vision	84597a25e13d123b5f4cbe768bb72e97a2c28c7a465f0ace287d8cbe5246bff0	https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.35.tgz

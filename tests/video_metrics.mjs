@@ -1,0 +1,282 @@
+// SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
+// SPDX-License-Identifier: GPL-3.0-only
+import {frameSensitivity} from '../champion_video/web/reliability.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {collision,manualRep,missingReps,velocityEstimate,profileEstimate,referenceEstimate,angle,vertical,bodyAngles,frameAt,seekTime,speed,summary,sensorRep,sensorSet,comparisonSuggestions} from '../champion_video/web/metrics.js';
+
+test('Angles projetés et points masqués',()=>{
+ assert.equal(angle([0,0],[0,20],[30,20]),90);
+ assert.equal(angle([0,0],[0,5],[0,8]),180);
+ assert.equal(vertical([0,0],[5,5]),45);
+ assert.equal(angle([0,0],[0,0],[20,10]),null);
+ assert.equal(bodyAngles([]).Hanche,null);
+});
+const pts=[0,.015,.034,.052,.072,.091,.107,.124,.140,.165];
+const points=pts.map(t=>[20,480-400*t,.86]);
+const r={start:0,bottom:1,push:2,top:9,status:'review'};
+test('Temps irréguliers et repérage image par image',()=>{
+ pts.forEach((t,f)=>assert.equal(frameAt(pts,seekTime(pts,f)),f));
+ assert.ok(Math.abs(speed(points,pts,4)-400)<.001);
+});
+test('Échelle explicite, montée et interruption du suivi',()=>{
+ const info={pts,h:720};
+ const raw=summary({points},info,r);
+ assert.equal(raw.metric,null);
+ assert.ok(Math.abs(raw.avg-400)<.001);
+ const val=summary({points,scale:{mm:450,pts:[[0,0],[0,300]]}},info,r);
+ assert.ok(Math.abs(val.metric*val.avg-.60)<1e-8);
+ const lost=structuredClone(points);lost[5]=null;
+ assert.equal(summary({points:lost},info,r).avg,undefined);
+ assert.equal(speed(lost,pts,4),null);
+});
+test('RepOne ne reçoit pas de tentative courte et attend le choix en cas de doublon',()=>{
+ const second={...r,status:'short'};
+ const state={lift:'bench',segments:[r,second]};
+ const meta={lift:'bench',sensors:[{id:'a',values:[{avg:.25}]},{id:'b',values:[{avg:.31}]}]};
+ assert.equal(sensorSet(state,meta),null);
+ state.sensor='b';
+ assert.equal(sensorRep(state,meta,r).avg,.31);
+ assert.equal(sensorRep(state,meta,second),null);
+ assert.equal(sensorSet({...state,lift:'squat'},meta),null);
+ state.sensor=null;
+ meta.sensors.pop();
+ assert.equal(sensorRep(state,meta,r).avg,.25);
+ second.status='review';
+ assert.equal(sensorRep(state,meta,r),null);
+});
+test('Retrouver la cinquième montée, sans dédoubler la quatrième',()=>{
+ const info={frames:1801,pts:Array.from({length:1801},(_,i)=>i/60)};
+ const all=[7,10,14,20,24].map(t=>({start:(t-1)*60,bottom:t*60-5,push:t*60,top:t*60+78,status:'review'}));
+ const four=all.slice(0,4);
+ assert.deepEqual(missingReps(four,all,info.pts),[all[4]]);
+ assert.equal(manualRep(four,info,all[3].bottom),null);
+ assert.equal(manualRep(four,info,all[3].push+6),null);
+ assert.equal(manualRep(four,info,1440).push,1440);
+ assert.equal(manualRep(four,info,1800),null);
+ assert.equal(collision(four,{...all[2],push:840+18},info.pts),true);
+ assert.deepEqual(missingReps([all[0],...all.slice(2)],all,info.pts),[all[1]]);
+});
+test('Échelle RepOne sans réutiliser les valeurs de la répétition cible',()=>{
+ const info={frames:301,h:720,pts:Array.from({length:301},(_,i)=>i/60)};
+ const points=info.pts.map((_,i)=>[200,400-4*(i%60),1]);
+ const segments=[0,1,2,3,4].map(i=>({start:60*i,bottom:60*i,push:60*i,top:i*60+50,status:'review'}));
+ const state={lift:'bench',points,segments},values=segments.map(()=>({avg:.33,rom:250}));
+ const meta={lift:'bench',sensors:[{id:'s1',values}]};
+ const last=segments[4], first=referenceEstimate(state,info,meta,last);
+ assert.ok(Math.abs(first.avg-.30)<.0001);
+ assert.equal(first.n,4);
+ values[4]={avg:.05,rom:600};
+ assert.deepEqual(referenceEstimate(state,info,meta,last),first);
+ meta.sensors.push({id:'s2',values});
+ assert.equal(referenceEstimate(state,info,meta,last),null);
+ state.sensor='s1';assert.deepEqual(referenceEstimate(state,info,meta,last),first);
+ values[0].rom=110;values[1].rom=140;
+ assert.equal(referenceEstimate(state,info,meta,last),null);
+ segments[1].status='short';assert.equal(referenceEstimate(state,info,meta,last),null);
+});
+test('Comparables à exercice, unité et nombre de répétitions identiques',()=>{
+ const a={date:'2026-03-01',id:'a',exercise:'sumo deadlift',unit:'kg',weight:200,reps:3};
+ const b={...a,id:'b',weight:210};
+ const rows=[a,b,{...b,id:'c',weight:211},{...b,id:'d',unit:'lb'},{...b,id:'e',exercise:'pause'}];
+ assert.deepEqual(comparisonSuggestions(rows,a),[b]);
+});
+
+test('Sensibilité image par image avec horodatage irrégulier et suivi incomplet',()=>{
+ const info={pts,h:720};
+ const state={points:structuredClone(points),scale:{mm:450,pts:[[0,0],[0,300]]}};
+ const region={...r,top:8};
+ const exact=frameSensitivity(state,info,region);
+ assert.ok(Math.abs(exact.low-.6)<1e-7&&Math.abs(exact.high-.6)<1e-7);
+ const varied=frameSensitivity(state,info,region,{scale:.0015,shift:.04});
+ assert.ok(varied.low<varied.high&&varied.high<.6);
+ state.points[1]=null;
+ assert.equal(frameSensitivity(state,info,region),null);
+ assert.equal(frameSensitivity(state,info,r),null);
+ assert.equal(frameSensitivity({points},info,region),null);
+});
+
+function deadliftTrial(){
+ const info={h:720,frames:270,fps:60,pts:Array.from({length:270},(_,i)=>i/60)};
+ const points=info.pts.map((_,i)=>[170,610-5*(i%90),.98]);
+ const segments=[0,1,2].map(i=>({start:90*i,bottom:90*i,push:90*i,top:90*i+60,status:'review'}));
+ const state={lift:'deadlift',points,segments}, values=segments.map(()=>({avg:.32,rom:450,duration:1.4,peak:.48}));
+ const meta={lift:'deadlift',exercise:'sumo deadlift',date:'2025-04-20',sensors:[{id:'a',values}]};
+ return {state,meta,values,info,segments,target:segments[1]};
+}
+test('Le calcul moyen et le pic excluent toutes les mesures de la répétition visée',()=>{
+ const {state,meta,values,info,segments,target}=deadliftTrial(), before=structuredClone(segments);
+ const e=velocityEstimate(state,info,meta,target);
+ assert.ok(Math.abs(e.avg-.45/1.4)<1e-8);
+ assert.ok(Math.abs(e.peak-.48)<1e-8);
+ assert.ok(Math.abs(e.rawPeak-.45)<1e-8);
+ assert.ok(Math.abs(e.rawAvg-.45)<1e-8);
+ assert.equal(e.timingN,2);assert.equal(e.peakN,2);
+ values[1]={rom:1300,avg:1.56,duration:.1,peak:1.7};
+ assert.deepEqual(velocityEstimate(state,info,meta,target),e);
+ values[1]=null;assert.deepEqual(velocityEstimate(state,info,meta,target),e);
+ assert.deepEqual(segments,before);assert.equal(summary(state,info,target).up,1);
+});
+test('Aucun décalage systématique si les durées divergent, ni au squat ou au bench',()=>{
+ const {state,meta,values,info,target}=deadliftTrial();
+ values[0].duration=1.02;
+ values[2].peak=1.12;
+ const estimate=()=>velocityEstimate(state,info,meta,target);
+ assert.equal(estimate().shift,0);assert.equal(estimate().peakN,0);
+ values[0].duration=1.4;
+ for(const lift of ['squat','bench']){
+  state.lift=meta.lift=lift;
+  assert.equal(estimate().shift,0);assert.equal(estimate().avg,estimate().rawAvg);
+ }
+});
+test('Refus des tracés fragiles, séries ambiguës et passages courts',()=>{
+ const {state,meta,info,segments,target}=deadliftTrial();
+ const estimate=()=>velocityEstimate(state,info,meta,target);
+ const b=structuredClone(meta.sensors[0]);b.id='b';meta.sensors.push(b);
+ assert.equal(estimate(),null);state.sensor='b';assert.ok(estimate());
+ state.points[14][2]=.6;assert.equal(estimate(),null);
+ state.points[14][2]=.9;state.points[94][2]=.6;assert.equal(estimate(),null);
+ state.points[94][2]=.9;segments[0].status='short';assert.equal(estimate(),null);
+});
+test('Un single ne reçoit que le profil personnel d’autres dates et distingue sa course mesurée',()=>{
+ const {state,meta,info,target}=deadliftTrial();
+ state.segments=[target];meta.sensors=[];
+ const profile=()=>profileEstimate(state,info,meta,target);
+ meta.profile={n:8,days:3,dates:['2025-01-10','2025-02-12','2025-02-19'],rom:460,shift:.3,exercise:meta.exercise};
+ assert.ok(Math.abs(profile().avg-.46/1.3)<1e-8);
+ assert.equal(profile().measured,false);
+ state.scale={mm:450,pts:[[0,0],[0,300]]};
+ assert.equal(profile().measured,true);assert.ok(Math.abs(profile().avg-.45/1.3)<1e-8);
+ state.scale.mm=320;assert.equal(profile(),null);state.scale=null;
+ state.sensor='none';assert.equal(profile(),null);state.sensor=null;
+ meta.profile.dates[0]=meta.date;assert.equal(profile(),null);
+ meta.profile.dates[0]='2025-01-03';target.status='partial';assert.equal(profile(),null);
+});
+
+import {velocityEstimate as estimate13,frameSensitivity as range13,intervalCheck} from '../champion_video/web/precision.js';
+
+test('Sumo 1.3 · intervalle central interpolé et cible exclue',()=>{
+ const {state,info,meta,target,values}=deadliftTrial();
+ const first=estimate13(state,info,meta,target);
+ assert.ok(Math.abs(first.central.span-.8)<1e-8);
+ assert.ok(Math.abs(first.central.margin-.6)<1e-8);
+ assert.ok(Math.abs(first.avg-.45/1.4)<1e-8);
+ assert.equal(first.central.n,2);
+ assert.equal(range13(state,info,target,first),null); // Previous frame belongs to a different stroke.
+ state.points[target.push-1][1]=state.points[target.push][1];
+ const range=range13(state,info,target,first);
+ assert.ok(range.low<=first.avg&&range.high>=first.avg);
+ values[1]={avg:.41,peak:.7,duration:.65,rom:300};
+ assert.deepEqual(estimate13(state,info,meta,target),first);
+ const d=intervalCheck(state,info,meta,target,first);
+ assert.ok(Math.abs(d.ts-1.85)<1e-8);
+ assert.ok(Math.abs(d.skipped-.35)<1e-8);
+ assert.ok(Math.abs(d.avg-.45)<1e-8);
+ assert.equal(d.consistent,false);
+ values[1]=null;
+ assert.deepEqual(estimate13(state,info,meta,target),first);
+ assert.equal(intervalCheck(state,info,meta,target,first),null);
+});
+test('Sumo 1.3 · repli si dispersion, variante ou série ambiguë',()=>{
+ const {state,info,meta,target,values}=deadliftTrial();
+ const get=()=>estimate13(state,info,meta,target);
+ values[0].duration=1.02;
+ assert.equal(get().central,undefined);
+ values[0].duration=1.4;meta.exercise='paused sumo deadlift';
+ assert.equal(get().central,undefined);
+ assert.equal(get().avg,get().previousAvg);
+ meta.exercise='Sumo DL';meta.sensors.push({id:'b',values});
+ assert.equal(get(),null);
+ state.sensor='b';assert.equal(get().central.n,2);
+ state.points[92][2]=.1;assert.equal(get(),null);
+});
+test('Squat 1.3 · gain concordant, corrections opposées et absence d’extrapolation',()=>{
+ const {state,info,meta,target,values}=deadliftTrial();
+ state.lift=meta.lift='squat';meta.exercise='low bar squat';
+ const get=()=>estimate13(state,info,meta,target);
+ const e=get();
+ assert.equal(e.peakPolicy,'series');assert.ok(Math.abs(e.peak-.48)<1e-8);
+ assert.equal(e.avg,e.previousAvg);assert.equal(e.central,undefined);
+ values[1]=null;assert.deepEqual(get(),e);
+ values[0].peak=.44;
+ assert.equal(get().peakPolicy,'mixed');assert.equal(get().peak,get().rawPeak);
+ values[0].peak=.48;
+ for(let i=target.push;i<=target.top;i++)state.points[i][1]=610-8*(i-target.push);
+ assert.equal(get().peakPolicy,'outside');assert.equal(get().peak,get().rawPeak);
+});
+test('Squat 1.3 · correction locale atténuée si deux pics sur trois concordent',()=>{
+ const {state,info,meta,target,values}=deadliftTrial();
+ state.lift=meta.lift='squat';
+ state.points.push(...state.points.slice(0,90));
+ info.pts.push(...Array.from({length:90},(_,i)=>4.5+i/60));info.frames+=90;
+ state.segments.push({start:270,bottom:270,push:270,top:330,status:'complete'});
+ values.push({...values[0],peak:.44});
+ const e=estimate13(state,info,meta,target);
+ assert.equal(e.peakPolicy,'local');assert.ok(Math.abs(e.peak-.468)<1e-8);
+ values[1]=null;assert.deepEqual(estimate13(state,info,meta,target),e);
+});
+test('Le bench conserve ses mesures de la version 1.2',()=>{
+ const {state,info,meta,target}=deadliftTrial();
+ state.lift=meta.lift='bench';
+ const next=estimate13(state,info,meta,target),prev=velocityEstimate(state,info,meta,target);
+ for(const [k,v] of Object.entries(prev))assert.deepEqual(next[k],v);
+});
+
+import {velocityEstimate as latest,frameSensitivity as sensitivity} from '../champion_video/web/model.js';
+test('Sumo · fenêtre décalée, mêmes repères, aucune mesure cible',()=>{
+ const {state,info,meta,target,values}=deadliftTrial();
+ state.points[target.push-1][1]=610;
+ const before=structuredClone(state),e=latest(state,info,meta,target);
+ assert.equal(e.central.lower,15);assert.ok(Math.abs(e.central.span-.75)<1e-9);
+ assert.ok(Math.abs(e.avg-.45/1.4)<1e-8);
+ assert.ok(sensitivity(state,info,target,e).low<=e.avg);
+ values[1]=null;assert.deepEqual(latest(state,info,meta,target),e);
+ assert.deepEqual(state,before);
+ meta.exercise='sumo block pull';assert.equal(latest(state,info,meta,target).central,undefined);
+});
+
+import {taperedPeak} from '../champion_video/web/model.js';
+test('Pic rapide · pente pondérée, temps irréguliers, limites de qualité',()=>{
+ const {state,info,target,meta,values}=deadliftTrial();
+ state.lift=meta.lift='squat';
+ for(let i=target.push;i<=target.top;i++){
+  info.pts[i]+=.0007*Math.sin(i);
+  state.points[i][1]=610-480*(info.pts[i]-info.pts[target.push]);
+ }
+ const e=latest(state,info,meta,target);
+ assert.equal(e.peakPolicy,'tapered');assert.ok(Math.abs(e.peak-.72)<1e-9);
+ values[1]=null;assert.deepEqual(latest(state,info,meta,target),e);
+ state.points[target.push+8]=null;
+ assert.equal(taperedPeak(state,info,target),null);
+ assert.equal(latest(state,info,meta,target),null);
+});
+
+import {stats,paired,evaluate,replay,csvData} from '../champion_video/web/benchmarks.js';
+test('Le bilan recalcule les trois versions uniquement sur les montées communes',()=>{
+ const {state,info,meta,segments,values}=deadliftTrial();
+ const row={phase:'paired',key:'example',labels:{exercise:meta.exercise,lift:meta.lift,date:meta.date},
+  geometry:{h:info.h,fps:info.fps},forecasts:values.map((v,i)=>({avg:i?.36:null})),reading:meta.sensors[0],
+  trace:segments.map(r=>({t:info.pts.slice(r.push,r.top+1),p:state.points.slice(r.push,r.top+1)}))};
+ const rows=replay(row),live=evaluate(state,info,meta);
+ assert.deepEqual(rows.map(x=>x.avgNow),live.map(x=>x.avgNow));
+ assert.equal(stats(rows,'avgBlind','avg').n,2);
+ assert.equal(paired(rows,'avg')[0].n,3);
+ rows[0].avg11=null;
+ assert.deepEqual(paired(rows,'avg').map(x=>x.n),[2,2,2]);
+ assert.equal(replay({...row,phase:'sealed'}).length,0);
+ assert.match(csvData([{exercise:'=2+2'}]),/['\u0027]=2\+2/);
+});
+
+import {profileEstimate as combined} from '../champion_video/web/model.js';
+test('Profil sumo à deux durées · pas de cible, repli, variantes',()=>{
+ const {state,meta,info,target}=deadliftTrial();
+ meta.profile={n:8,days:3,dates:['2025-01-10','2025-02-12','2025-02-19'],rom:450,shift:.3,
+  exercise:meta.exercise,centralRatio:2};
+ const get=()=>combined(state,info,meta,target);
+ assert.ok(get().combined);assert.ok(Math.abs(get().avg-.45/1.4)<1e-8);
+ assert.ok(Math.abs(get().avg13-.45/1.3)<1e-8);
+ meta.profile.centralRatio=4;assert.ok(!get().combined);
+ meta.profile.centralRatio=2;meta.exercise=meta.profile.exercise='paused sumo deadlift';assert.ok(!get().combined);
+ meta.profile.dates.push(meta.date);assert.equal(get(),null);
+});
+
