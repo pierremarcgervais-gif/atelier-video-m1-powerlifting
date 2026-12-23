@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, BadZipFile
 
 from .notebook import LOCK, Conflict, notebook_index
 
-FILE=re.compile(r"(?:opening\.json|(?:tracked|series)/[a-f0-9]{24}\.json|"
+FILE=re.compile(r"(?:opening\.json|strength\.json|(?:tracked|series|archive)/[a-f0-9]{24}\.json|"
                 r"analyses/[a-f0-9]{64}(?:\.previous)?\.json|"
                 r"carnet/[a-f0-9]{64}/[a-f0-9]{32}\.md|"
                 r"validation/(?:protocol|attempts/[a-f0-9]{64})\.json|"

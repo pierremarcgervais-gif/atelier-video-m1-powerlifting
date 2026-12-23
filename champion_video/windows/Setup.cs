@@ -16,7 +16,7 @@ class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="2.1.0";
+    const string Version="3.0.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();
@@ -113,7 +113,7 @@ class Setup : Form
         title.Font=new Font("Segoe UI",21,FontStyle.Bold);
         title.Text=Product;
         title.SetBounds(26,20,520,54);
-        text.Text="Revois tes répétitions, compare tes séries et garde tes notes sur ce PC.\n\nInstallation personnelle dans "+HomePath+".\nUne connexion est nécessaire pour télécharger environ 150 Mo.";
+        text.Text="Analyse tes vidéos et suis ta progression sur ce PC.\n\nInstallation personnelle dans "+HomePath+".\nUne connexion est nécessaire pour télécharger environ 150 Mo.";
         text.SetBounds(30,82,515,115);
         status.SetBounds(30,200,520,50);
         status.Text="Ferme l’atelier avant une réinstallation.";

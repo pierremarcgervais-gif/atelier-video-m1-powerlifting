@@ -133,6 +133,10 @@ class Clip:
 
 
 def render(server,key,data,progress):
+    layout = data.get("format", "native")
+    sizes = {"reel": (1080,1920), "square": (1080,1080),
+             "portrait": (1080,1350), "wide": (1920,1080), "compact": (720,720)}
+    check(layout in sizes or layout == "native")
     start,end,rate=data["start"],data["end"],data["rate"]
     check(0 <= start < end <= server.info(key)[0]["pts"][-1]+.001)
     check(rate in (.1,.25,.5,.75,1,1.5) and 1 <= len(data["views"]) <= 3)
@@ -152,6 +156,14 @@ def render(server,key,data,progress):
          "-pix_fmt","bgr24","-s",f"{width}x{height+54}","-r",str(fps),"-i","pipe:0",
          "-an","-c:v","libx264","-pix_fmt","yuv420p","-preset","veryfast","-crf","18",
          "-threads","5","-movflags","+faststart",str(tmp)]
+    if layout in sizes:
+        w, h = sizes[layout]
+        filters = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        if layout != "compact":
+            filters += f",pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x0f1318"
+        else:
+            cmd[cmd.index("-crf")+1] = "27"
+        cmd[-1:-1] = ["-vf", filters + ",setsar=1"]
     try:
         with subprocess.Popen(cmd,stdin=subprocess.PIPE,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)) as proc:
             for k in range(count):

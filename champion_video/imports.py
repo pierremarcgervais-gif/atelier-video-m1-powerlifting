@@ -70,6 +70,12 @@ def describe(server, key, data):
         check(edit["weight"] is None or 0 < edit["weight"] <= 1500)
         check(edit["rpe"] is None or 0 < edit["rpe"] <= 10)
         check(len(edit["exercise"]) <= 80)
+        # Display and filter independently of RepOne's original exercise name.
+        occasion = data.get("occasion", meta.get("occasion", ""))
+        variant = data.get("variant", meta.get("variant", ""))
+        check(occasion in ("", "training", "meet"))
+        check(isinstance(variant, str) and len(variant) <= 80 and not re.search(r"[\x00-\x1f]", variant))
+        edit.update(occasion=occasion, variant=variant.strip())
         edit["exercise"] = edit["exercise"].lower().strip() or edit["lift"]
         if s["lift"] != edit["lift"]:
             for segment in s["segments"]:

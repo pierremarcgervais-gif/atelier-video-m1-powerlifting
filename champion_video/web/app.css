@@ -227,8 +227,6 @@ kbd{background:#252b31;color:#eff1f3;border:1px solid var(--stroke);padding:1px 
 .brand .release{font:600 11px var(--mono);letter-spacing:.3px;color:var(--a);border:1px solid #526839;padding:3px 5px;border-radius:4px}
 @media(max-width:1110px){.brand .release{display:none}}
 
-.intro p.legal{font-size:12px;line-height:1.55;margin:14px 0 0}
-
 /* Compare individual video frames at a common relative bar height. */
 #passagesBtn{color:var(--a);border-color:#53663f;background:#222b21}
 #passagesBtn:hover{background:#303b27}
@@ -286,3 +284,10 @@ dialog:has(.passages) #content{padding:10px 20px 15px}
  .titleRow{flex-wrap:wrap;gap:8px}
  .titleRow .right{flex-wrap:wrap}
 }
+
+#language{width:auto;flex:none;padding:5px 7px;color:var(--ink);font-size:13px;background:var(--card)}
+@media(max-width:1175px){header{gap:6px;padding:0 12px}#saved{font-size:11px;max-width:13ch;line-height:1.12}.brand{margin-right:4px}}
+@media(max-width:990px){header{height:auto;min-height:54px;padding:7px 10px;flex-wrap:wrap}.brand strong{display:none}#saved{margin-left:auto}}
+@media(max-width:765px){.titleRow .right{flex-wrap:wrap}.tools,.tools>div{flex-wrap:wrap}}
+
+.intro p.legal{font-size:12px;line-height:1.45;margin:12px 0 0}

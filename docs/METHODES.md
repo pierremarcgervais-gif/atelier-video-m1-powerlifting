@@ -1,0 +1,57 @@
+# Comment lire les mesures de M1
+
+[English summary](#english-summary)
+
+## Estimation du 1RM par l’effort
+
+Dans **Performance → Calculateur RPE**, décris une série terminée et sa difficulté. Tu peux ensuite changer la cible sans toucher à tes enregistrements. Pour une série de 3 répétitions à 100 kg, RPE 8, on suppose qu’il restait 2 répétitions. Quatre répétitions séparent cet effort d’un single maximal. Le scénario central donne 112 kg, avec une plage illustrative de 108 à 116 kg.
+
+- Réserve estimée = 10 − RPE.
+- 1RM estimé = charge × [1 + coefficient × (répétitions − 1 + réserve)].
+- Le coefficient central est 3 %. Les bornes de 2 et 4 % montrent la sensibilité du résultat à ce choix. Ce sont des hypothèses de calcul. Cette plage ne mesure aucune probabilité.
+- La plage pour une charge cible combine les extrêmes du 1RM et du coefficient. Une série notée 10 ne suppose aucune réserve.
+- Limites de calcul dans la version 3.0 · RPE de 5 à 10, 1 à 10 répétitions, 12 au plus en incluant la réserve. La tendance utilise la médiane de chaque journée puis la médiane des trois dernières journées disponibles. La variation compare les deux dernières journées.
+
+Les records et objectifs de compétition se saisissent séparément. Additionner trois records personnels ne constitue pas un total officiel réalisé le même jour. Les estimations dépendent du jugement de l’athlète. Garde ton programme comme référence.
+
+## Charge et vitesse
+
+Une bibliothèque correspond à un athlète. Dans la fiche, indique la variante précise. Par exemple, distingue un sumo classique d’un sumo avec pause sous le genou. Le champ de variante et le contexte ne modifient pas le libellé d’association RepOne. Si tu regroupes plusieurs personnes ou variantes, la courbe perd son sens.
+
+1. Choisis une source. **RepOne** retient uniquement une correspondance unique ou la série choisie, avec le bon nombre de répétitions. Une même série de capteur ne sert qu’une fois à la courbe. **Vidéo calibrée** exige des montées confirmées complètes, une échelle et un suivi continu. M1 prend le déplacement vertical du point suivi divisé par la durée entre le début et la fin de la montée. Les estimations corrigées avec un capteur restent à part. Les essais en aveugle et les simulations du lecteur sont exclus.
+2. Le premier mouvement de chaque série donne la vitesse concentrique moyenne. La perte compare la dernière répétition à la plus rapide de la série. Une dernière répétition aussi rapide que la meilleure donne 0 %.
+3. À chaque charge, la courbe retient la médiane des vitesses. M1 prend la médiane des pentes entre les points, puis celle des ordonnées à l’origine. Le calcul inverse propose la charge correspondant à une vitesse située dans la plage ajustée. Il faut au moins quatre charges sur trois jours, une étendue de charge d’au moins 10 % de la plus lourde, une baisse ajustée d’au moins 0,06 m/s et R² ≥ 0,60. Ces garde-fous sont propres au logiciel. Un bon ajustement ne garantit pas la précision de la prochaine estimation.
+4. Pour l’estimation du 1RM par vitesse, il faut aussi des singles réellement cotés RPE 10 sur deux journées distinctes ou plus. La vitesse terminale est la médiane des médianes journalières de ces singles. Le résultat reste masqué s’il s’écarte de plus de 10 % de la charge la plus lourde observée. N’organise pas de test maximal pour remplir un champ.
+5. Le diagnostic d’erreur retire chaque journée à tour de rôle. Il faut au moins trois charges restantes, R² ≥ 0,50 et trois prédictions situées dans la plage des charges restantes pour afficher la médiane des erreurs absolues. Cette vérification rétrospective peut employer des séances plus récentes. Elle reste distincte de **Validation**, qui fige des prévisions avant de dévoiler RepOne.
+
+## Estimation du RPE
+
+Donne ton propre RPE en premier, puis choisis la date dans le tableau. L’estimation rapproche la vitesse moyenne de la dernière répétition de tes cotations antérieures, à deux répétitions près en longueur de série. Elle demande quatre journées antérieures, trois niveaux de RPE, une variation de vitesse d’au moins 0,06 m/s et une relation décroissante de R² ≥ 0,50. M1 arrondit au demi-point et garde la plage déjà observée de vitesse. Si les conditions manquent, un tiret apparaît. Un repère historique peut montrer une série antérieure de même longueur à moins de 0,05 m/s environ. C’est une observation distincte de la prédiction.
+
+## Revue IPF expérimentale
+
+Le [règlement technique officiel IPF applicable au 1er mars 2026, v3](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/2026_IPF_Technical_Rulebook__effective_01_March_2026__v3.pdf) décrit les signaux et les cartes aux pages 10 à 12 et les mouvements à partir de la page 20. Vérifie la [version en vigueur pour ta compétition](https://www.powerlifting.sport/rules/codes/info/technical-rules).
+
+| Mouvement | Signaux à écouter | Carte 1 rouge | Carte 2 bleue | Carte 3 jaune |
+| --- | --- | --- | --- | --- |
+| Squat | Squat → Rack | Profondeur insuffisante | Départ ou fin non verrouillés, redescente ou double rebond | Commandes, déplacement des pieds, assistance ou perte de contrôle |
+| Bench | Start → Press → Rack | Contact de barre ou profondeur des deux coudes | Verrouillage ou redescente de la barre entière | Signaux, position et contacts, élan ou aide |
+| Deadlift | Down, sans commande de départ | Position finale, épaules ou genoux | Redescente pendant le tirage, appui sur les cuisses | Signaux, pieds ou retour au sol sans contrôle des deux mains |
+
+Clique sur **Commandes et immobilité** et place chaque signal audible sur son image. L’atelier ne reconnaît pas la voix de l’arbitre. La durée près du bas au bench n’établit ni le contact ni l’immobilité. Le règlement ne fixe pas une durée minimale de pause. Vérifie la profondeur des deux côtés et la barre entière. Au deadlift, distingue le tassement permis en fin de tirage d’une redescente.
+
+Les alertes de tracé, de temps, d’angle apparent et de hauteur reposent sur des tolérances logicielles. Par exemple, la revue signale une flexion apparente sous 158° sur les repères articulaires disponibles ou un décalage de commande de plus de 60 ms. Ce ne sont pas des limites IPF. Les estimations de posture ne localisent pas avec certitude le pli de hanche ou les surfaces articulaires réglementaires.
+
+Le feu rouge reprend un risque que tu as coché. Le blanc demande une répétition confirmée, les signaux placés, une chronologie cohérente et tous les critères visibles cochés conformes. Un doute ou une partie masquée laisse la revue ouverte. La carte précise le motif à examiner. Une seule caméra fournit un seul point de vue. L’application indépendante n’est pas un système d’arbitrage officiel et ne reproduit pas tous les motifs de refus.
+
+## Repères de conception et limites
+
+Les comparaisons s’appuient sur les fonctions décrites par [Stance](https://stancefitness.co/products/stance), [RepOne Personal](https://play.google.com/store/apps/details?id=com.reponestrength.personal), [Vitruve](https://support.vitruve.fit/how-to-estimate-the-1rm) et [GymAware](https://gymaware.com/predictive-1rm-report/). Seul l’import CSV RepOne est intégré. Les calculs de M1 sont indépendants de ceux de ces produits.
+
+Les différences entre athlètes et mouvements justifient un profil individuel. Voir [Helms et coll. sur le RPE et la vitesse des trois mouvements](https://pubmed.ncbi.nlm.nih.gov/27243918/) et [la revue des prédictions de 1RM par la relation charge-vitesse](https://pubmed.ncbi.nlm.nih.gov/37493929/). Ces publications ne valident pas les coefficients de cette application.
+
+## English summary
+
+Select a single athlete, lift, variation and source. Video means require calibration and confirmed reps. RepOne sets must be uniquely matched or selected. The effort calculator uses load × [1 + 0.03 × (reps − 1 + 10 − RPE)]. A 2–4% range shows sensitivity to that assumption. The load curve uses median first-rep velocities and median pairwise slopes. At least four loads across three days are required. A velocity-based 1RM also needs rated maximal singles on two days. RPE comparison uses last-rep velocity and prior days only, after your rating. Missing estimates are intentional.
+
+Mark the commands that you heard. Motion alerts and angles invite a closer look. Red reflects a risk you marked and a card identifies the reason. White requires a confirmed rep, cues and all checks passed. With an obstructed view leave the check open. The app cannot rule on a lift or prescribe training.

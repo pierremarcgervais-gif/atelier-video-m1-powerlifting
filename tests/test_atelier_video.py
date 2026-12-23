@@ -182,6 +182,12 @@ class Lab(unittest.TestCase):
         cls.thread=threading.Thread(target=cls.srv.serve_forever,daemon=True)
         cls.thread.start()
 
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.close()
+        cls.thread.join()
+        cls.temp.cleanup()
+
     def test_bundled_two_rep_demo(self):
         from champion_video.demo import copy_demo, CLIP_SHA256
         import hashlib
@@ -208,11 +214,89 @@ class Lab(unittest.TestCase):
         self.assertIn("GPL-3.0-only", (ROOT/"ENGAGEMENT.md").read_text(encoding="utf-8"))
         self.assertIn("Version 3, 29 June 2007", (ROOT/"LICENSE").read_text(encoding="utf-8"))
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.srv.close()
-        cls.thread.join()
-        cls.temp.cleanup()
+    def test_bilingual_offline(self):
+        for name in ("passages.js", "passages-view.js", "language.js", "english.js", "guide.js", "platform.js", "strength.js", "performance.js"):
+            with self.subTest(name=name), urlopen(self.srv.base+"/"+name,timeout=5) as response:
+                self.assertEqual(response.headers.get_content_type(), "text/javascript")
+                self.assertEqual(response.read(), (ROOT/"champion_video/web"/name).read_bytes())
+        with urlopen(self.srv.base+"/",timeout=5) as response:
+            body=response.read()
+            for control in (b'id="language"',b'id="passagesBtn"',b'value="en"',b'value="fr"'):
+                self.assertIn(control,body)
+
+    def test_profile_and_display_only_tags(self):
+        from champion_video.strength import settings,LIFTS
+        from champion_video.snapshots import snapshot
+        from types import SimpleNamespace
+        box=SimpleNamespace(private=self.root/"test3")
+        self.assertEqual(settings(box)["rev"],0)
+        body=dict(unit="lb",rev=0,goals={k:dict(target=340,best=305) for k in LIFTS})
+        self.assertEqual(settings(box,body)["rev"],1)
+        self.assertEqual(settings(box)["goals"]["bench"]["best"],305)
+        with self.assertRaises(Conflict):settings(box,body)
+        body["rev"]=1
+        body["goals"]["bench"]["target"]=-1
+        with self.assertRaises(ValueError):settings(box,body)
+        self.assertEqual(snapshot(box.private)["total"],1)
+
+    def test_archive_recreates_playback_only_and_blind_trials_stay_out(self):
+        from champion_video.strength import history,archive
+        from champion_video.snapshots import snapshot
+        from unittest.mock import patch
+        root=self.root/"archive-test"
+        srv=Workshop(0,root/"private",root/"cache",root)
+        try:
+            key=receive(srv,BytesIO(self.before),"2026-02-01 low bar squat 120kg 2 reps.mp4",len(self.before))["id"]
+            detail=srv.detail(key,lambda p:None)
+            raw=dict(detail["meta"],variant="Tempo squat",occasion="meet",rev=0,rpe=8)
+            updated=describe(srv,key,raw)
+            before=load_state(updated["meta"],detail["info"],srv.private,srv.cache)
+            self.assertEqual(updated["meta"]["exercise"],"low bar squat")
+            data=history(srv)
+            self.assertEqual(data["rows"][0]["variant"],"Tempo squat")
+            self.assertEqual(data["rows"][0]["occasion"],"meet")
+            self.assertEqual(len(data["storage"]),1)
+            noop=lambda p:None
+            proxy=srv.cache/key/"video.mp4"
+            wrong=dict(data["storage"][0],sha="0"*64)
+            self.assertEqual(archive(srv,dict(items=[wrong]),noop)["skipped"],1)
+            with patch("champion_video.validation.status",return_value="blind"):
+                self.assertFalse(history(srv)["rows"])
+                self.assertFalse(history(srv)["storage"])
+                self.assertEqual(archive(srv,dict(items=data["storage"]),noop)["skipped"],1)
+            self.assertTrue(proxy.exists())
+            result=archive(srv,dict(items=data["storage"]),noop)
+            self.assertEqual(result["released"],data["storage"][0]["size"])
+            self.assertFalse(proxy.exists())
+            source=srv.paths[key]
+            self.assertEqual(source.read_bytes(),self.before)
+            self.assertEqual(len(history(srv)["rows"]),1)
+            moved=source.rename(root/"offline.mp4")
+            srv.refresh()
+            self.assertTrue(history(srv)["rows"][0]["offline"])
+            self.assertGreaterEqual(snapshot(srv.private)["total"],3)
+            moved.rename(source)
+            srv.refresh()
+            again=srv.detail(key,noop)
+            self.assertEqual(again["state"],before)
+            self.assertEqual(again["meta"]["variant"],"Tempo squat")
+            self.assertTrue(proxy.is_file())
+            self.assertEqual(len(history(srv)["rows"]),1)
+        finally:
+            srv.worker.shutdown(wait=True)
+            srv.server_close()
+
+    def test_history_requires_confirmed_calibrated_repetitions(self):
+        from champion_video.strength import video_means
+        info=dict(h=720,pts=[i/30 for i in range(31)])
+        state=dict(scale=dict(mm=450,pts=[[0,0],[0,90]]),points=[[0,180-i*3,.95] for i in range(31)])
+        segments=[dict(status="complete",push=0,top=30)]
+        self.assertEqual(video_means(info,state,segments),[.45])
+        segments[0]["status"]="review"
+        self.assertIsNone(video_means(info,state,segments))
+        segments[0]["status"]="complete"
+        state["points"][9]=None
+        self.assertIsNone(video_means(info,state,segments))
 
     def test_proxy(self):
         self.assertEqual(self.info["frames"],378)

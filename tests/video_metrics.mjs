@@ -374,3 +374,126 @@ test('Sheet exports only explicit numerical fields, without a photo or any free 
  assert.match(lines.join(' '),/\+1000 ms/);
 });
 
+import {language,setLanguage,locale,labelsFor,t,localMessage,formatNumber} from '../champion_video/web/language.js';
+import {statuses,criteria} from '../champion_video/web/metrics.js';
+
+test('La langue change les libellés et les décimales, sans modifier les codes du protocole',()=>{
+ const source=JSON.stringify({statuses,criteria}), status=labelsFor(statuses), checks=labelsFor(criteria);
+ try{
+  setLanguage('fr');
+  assert.equal(formatNumber(0.625,3),'0,625');
+  assert.equal(status.complete,'Complète');
+  assert.equal(t('Passages'),'Passages');
+  assert.ok(setLanguage('en'));
+  assert.equal(locale(),'en-CA');
+  assert.equal(formatNumber(0.625,3),'0.625');
+  assert.equal(t('Passages'),'Splits');
+  assert.equal(status.complete,'Complete');
+  assert.equal(checks.squat[1][0],'bottom');
+  assert.equal(checks.squat[1][1],'Depth');
+  assert.equal(localMessage('Série RepOne incomplète à la ligne 17.'),'Incomplete RepOne set on line 17.');
+  assert.equal(t('My set · 重量'),'My set · 重量');
+  assert.equal(setLanguage('unsupported'),false);
+  assert.equal(language(),'en');
+  assert.equal(JSON.stringify({statuses,criteria}),source);
+ }finally{setLanguage('fr')}
+ assert.equal(checks.squat[1][1],'Profondeur');
+});
+
+test('English chart and draft use the same frames and timings as French',()=>{
+ const f=fixture(), [a,b]=f.map(), before=JSON.stringify(f.state), part=contrast(b,a);
+ const lines=[],canvas={getContext:()=>({fillRect(){},fillText(s){lines.push(s)}})};
+ try{
+  setLanguage('en');
+  assert.deepEqual(contrast(b,a),part);
+  assert.match(reviewText(b,a,37,'share'),/Splits · R2 compared with R1/);
+  drawSheet(canvas,b,a,'bench',false);
+  assert.match(lines.join(' '),/SPLITS/);
+  assert.match(lines.join(' '),/Relative height/);
+  assert.match(lines.join(' '),/\+1000 ms/);
+  assert.equal(crossing(b,50).frame,121);
+  assert.equal(JSON.stringify(f.state),before);
+ }finally{setLanguage('fr')}
+ assert.match(reviewText(b,a,37,'share'),/Passages · R2 comparée à R1/);
+});
+
+
+import * as strength from '../champion_video/web/strength.js';
+import {review,checks,cueAt} from '../champion_video/web/platform.js';
+
+test('RPE · estimates are ranges, bounded and reversible',()=>{
+ assert.deepEqual(strength.estimate(100,1,10),[100,100,100]);
+ assert.deepEqual(strength.estimate(100,3,8).map(Math.round),[108,112,116]);
+ assert.equal(strength.estimate(100,3,null),null);
+ assert.equal(strength.estimate(100,9,5),null);
+ assert.equal(strength.targetLoad([100,112,120],3,8)[1].toFixed(1),'100.0');
+ assert.equal(strength.convert(100,'lb','kg').toFixed(3),'45.359');
+});
+const sets=Array.from({length:7},(_,i)=>({date:'2026-02-0'+(i+1),id:'key'+i,exercise:'comp bench',lift:'bench',sensor:'s'+i,weight:100+10*i,unit:'kg',reps:2,rpe:5+.75*i,repone:[.6-i*.05,.5-i*.05]}));
+test('One sensor per set, one source, no blind or simulated data',()=>{
+ const data=strength.series([...sets,sets[0],{...sets[3],trial:'blind'},{...sets[3],simulation:true}],'kg','repone');
+ assert.equal(data.length,8);
+ assert.equal(data.filter(d=>d.first).length,7);
+ assert.equal(strength.profile(strength.series(sets,'lb','video')).count,0);
+ assert.equal(strength.trends(data).length,7);
+ assert.equal(strength.variant({exercise:'close grip bench press'}),'close grip bench');
+ assert.notEqual(strength.variant({exercise:'tempo low bar squat'}),strength.variant({exercise:'low bar squat'}));
+});
+test('Load model · no outward extrapolation or generic 1RM velocity',()=>{
+ const rows=strength.series(sets,'kg','repone'),fit=strength.profile(rows);
+ assert(Math.abs(strength.weightAt(fit,.45)-130)<.01);
+ assert.equal(strength.weightAt(fit,.7),null);
+ assert.equal(fit.max,null);
+ assert.equal(strength.profile(rows.slice(0,3)).reason,'few');
+ assert.equal(strength.profile(rows.map(r=>({...r,first:1-r.first}))).reason,'scatter');
+ assert.equal(strength.profile(rows.map(r=>({...r,date:'2026-01-01'}))).reason,'few');
+ const maxima=[{...rows[0],rpe:10,reps:1},{...rows[0],rpe:10,reps:1,date:'2026-02-09'}];
+ assert(Math.abs(strength.profile(rows.concat(maxima)).max-160)<.01);
+});
+test('Personal RPE uses prior days of this variation after self-rating',()=>{
+ const rows=strength.series(sets,'kg','repone');
+ const row={...rows[2],sensor:'new',date:'2026-02-06',id:'other',rpe:8.5};
+ assert.equal(strength.effort(row,rows)?.value,8);
+ assert.equal(strength.effort({...row,rpe:8},rows)?.value,8);
+ for(const edit of [{rpe:null},{date:'2026-02-02'},{last:.99},{variant:'Spoto press'},{reps:7}])
+  assert.equal(strength.effort({...row,...edit},rows),null);
+ assert.equal(strength.neighbour(row,rows).date,'2026-02-05');
+});
+function platformSet(lift){
+ const info={pts:Array.from({length:121},(_,i)=>i/30),h:720};
+ const state={lift,marks:[],points:info.pts.map((_,i)=>[35,360-i*2,1])};
+ const rep={start:10,bottom:40,push:52,top:95,assess:{},events:{},status:'complete'};
+ return [{state,info},rep];
+}
+test('IPF · one viewpoint, missing cues and hidden items cannot yield a white light',()=>{
+ for(const lift of ['squat','bench','deadlift']){
+  const [p,r]=platformSet(lift);
+  for(const c of checks(lift))r.assess[c.key]={frame:40,value:'visible'};
+  assert.equal(review(p,r).status,'neutral');
+  r.events={squat:{squat:1,rack:108},bench:{start:1,press:50,rack:108},deadlift:{down:108}}[lift];
+  assert.equal(review(p,r).status,'white');
+  r.assess[lift+1].value='hidden';
+  assert.equal(review(p,r).status,'neutral');
+  r.assess[lift+1].value='risk';
+  const result=review(p,r);
+  assert.equal(result.status,'red');
+  assert.equal(result.risks[0].code,lift==='deadlift'?2:1);
+ }
+});
+test('IPF · timing alerts, reversal, geometric markers and actual commands',()=>{
+ let [p,r]=platformSet('bench');
+ r.events={start:3,press:60,rack:110};
+ assert.equal(cueAt({...p,f:3},r),'Start');
+ assert.equal(cueAt({...p,f:60},r),'Press');
+ assert(review(p,r).warnings.some(e=>e.key==='bench3'));
+ p.state.points[70][1]+=12;p.state.points[71][1]+=16;p.state.points[72][1]+=14;
+ assert(review(p,r).warnings.some(e=>e.key==='bench4'));
+ [p,r]=platformSet('squat');
+ p.state.marks.push({type:'depth',frame:r.bottom,pts:[[2,145],[30,110]]});
+ assert(review(p,r).warnings.some(e=>e.key==='squat1'));
+ [p,r]=platformSet('deadlift');
+ r.events={down:115};
+ for(let i=96;i<121;i++)p.state.points[i][1]=170+(i-95)*4;
+ assert(review(p,r).warnings.some(e=>e.key==='deadlift4'));
+ assert.deepEqual(checks('deadlift').map(c=>c.code),[2,2,1,1,3]);
+});

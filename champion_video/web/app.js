@@ -1,13 +1,23 @@
 // SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
 // SPDX-License-Identifier: GPL-3.0-only
+import {t as ui,formatNumber as fmt,locale,language,labelsFor,localMessage,installLanguagePicker} from './language.js';
 import {showPassages} from './passages-view.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
 import {trialInterface,concealed} from './validation.js';
-const release='2.0'; // Version du calcul de vitesse, indépendante du numéro de distribution.
-import {kept,missingReps,manualRep,clamp,fmt,dist,angle,vertical,bodyAngles,frameAt,seekTime,poseAt,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria,rulePage,rulebook,names,statuses,votes,phases} from './metrics.js';
+import {platform,checks,card,cueAt,review} from './platform.js';
+import {variant,variantLabel,presets} from './strength.js';
+import {performanceView} from './performance.js';
+import {guide} from './guide.js';
+const lang=(fr,en)=>language()==='en'?en:fr;
+const release='2.0'; // Frozen velocity model. Presentation version 3.0.
+const occasion=m=>m.occasion==='training'?lang('Entraînement','Training'):m.occasion==='meet'?lang('Compétition','Meet'):lang('Non classée','Unclassified');
+let varFilter='',contextFilter='';
+import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,poseAt,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
-const colors={A:'#c4f765',B:'#74d6ff',C:'#ffb378'}, labels={start:'Départ',bottom:'Point bas',push:'Montée',top:'Fin'};
+const names=labelsFor(lifts),votes=labelsFor(votesFR),criteria=labelsFor(rules),statuses=labelsFor(statusesFR);
+const colors={A:'#c4f765',B:'#74d6ff',C:'#ffb378'}, labels=labelsFor({start:'Départ',bottom:'Point bas',push:'Montée',top:'Fin'});
 const icons={
+ stats:'M3 18 9 12 13 15 21 5m-6 0h6v6',
  library:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
  book:'M5 3h15v18H5z M8 3v18 M11 8h6m-6 4h5',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01',
@@ -30,11 +40,12 @@ const opt=(v,label,selected)=>`<option value="${esc(v)}" ${selected?'selected':'
 const btn=(act,label,extra='',cls='')=>`<button data-act="${act}" class="${cls}" ${extra}>${label}</button>`;
 const act=id=>$('[data-act="'+id+'"]');
 const badge=id=>`<span class="badge ${id}">${id}</span>`;
-const weight=m=>m.weight?String(m.weight).replace('.',',')+' '+m.unit:m.simulation?'Disque virtuel':'Charge à préciser';
-const dated=m=>m.date?new Date(m.date+'T12:00:00').toLocaleDateString('fr-CA',{day:'numeric',month:'short',year:'numeric'}):m.simulation?'Démonstration':'Date à vérifier';
-const liftLabel=m=>m.competition?names[m.lift]:m.exercise.charAt(0).toUpperCase()+m.exercise.slice(1);
+const weight=m=>m.weight?String(m.weight).replace('.',language()==='en'?'.':',')+' '+m.unit:m.simulation?ui('Disque virtuel'):ui('Charge à préciser');
+const dated=m=>m.date?new Date(m.date+'T12:00:00').toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'}):m.simulation?ui('Démonstration'):ui('Date à vérifier');
+const liftLabel=m=>m.variant?variantLabel(m):m.competition?names[m.lift]:m.exercise.charAt(0).toUpperCase()+m.exercise.slice(1);
 const setLabel=m=>weight(m)+(m.reps?' × '+m.reps:'');
 const modal=$('#modal'), panel=$('#panel');
+let savedKey='Session locale';
 let all=[],book=[],canPose=false,personal=false,initial, A,B,C, focus='A', tab='measures', drawing, trail=true, pose=false, loop=false, muted=true, single=false, chart='height', sync='bottom', playing=false, raf=0, msgTimer, requestId=0;
 let draft='', kind='Observation', bound, bookFilter='', videoFilter='', liftFilter='', pendingSensor=false, dirty=false;
 const screens=()=>[A,B,C].filter(Boolean);
@@ -49,7 +60,7 @@ const segmentMetrics=p=>summary(p.state,p.info,rep(p));
 const sensor=p=>sensorRep(p.state,p.meta,rep(p));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function message(text,err=false){
- const el=$('#toast');clearTimeout(msgTimer);el.hidden=false;el.textContent=text;el.className=err?'amber':'';
+ const el=$('#toast');clearTimeout(msgTimer);el.hidden=false;el.textContent=localMessage(text);el.className=err?'amber':'';
  if(modal.open)modal.append(el);else if(document.fullscreenElement)$('#lab').append(el);else document.body.append(el);
  msgTimer=setTimeout(()=>el.hidden=true,err?8500:3600);
 }
@@ -59,7 +70,7 @@ async function api(path,data){
  const params={headers};
  if(data!==undefined){headers['Content-Type']='application/json';params.method='POST';params.body=JSON.stringify(data)}
  const res=await fetch('/api/'+path,params),answer=await res.json();
- if(!res.ok)throw Error(answer.error||'Réponse inattendue du serveur local.');
+ if(!res.ok)throw Error(answer.error||ui('Réponse inattendue du serveur local.'));
  return answer;
 }
 function openModal(title,html){
@@ -68,11 +79,11 @@ function openModal(title,html){
 }
 function close(){modal.close()}
 function progress(name,value,detail=''){
- $('#busy').hidden=false;$('#job').textContent=name;$('#busy progress').value=value;$('#jobDetail').textContent=detail||'Traitement sur ce PC · '+value+' %';
+ $('#busy').hidden=false;$('#job').textContent=name;$('#busy progress').value=value;$('#jobDetail').textContent=detail||`${ui("Traitement sur ce PC ·")} `+value+' %';
 }
 async function job(path,data,name){
  close();pause();const id=++requestId;
- progress(name,0,'Traitement sur ce PC. Les originaux restent intacts.');
+ progress(name,0,ui('Traitement sur ce PC. Les originaux restent intacts.'));
  try{
   const {job}=await api(path,data);
   while(id===requestId){
@@ -83,12 +94,12 @@ async function job(path,data,name){
    if(row.done)return row.result;
    progress(name,row.progress);
   }
-  throw new DOMException('Annulé','AbortError');
+  throw new DOMException(ui('Annulé'),'AbortError');
  }finally{if(id===requestId)$('#busy').hidden=true}
 }
-function saved(text,error=false){$('#saved').textContent=text;$('#saved').classList.toggle('error',error)}
+function saved(text,error=false){savedKey=text;$('#saved').textContent=ui(text);$('#saved').classList.toggle('error',error)}
 async function commit(p,mutate){
- if(dirty)throw Error('Enregistrement en cours.');
+ if(dirty)throw Error(ui('Enregistrement en cours.'));
  dirty=true;saved('Enregistrement…');
  const before=structuredClone(p.state),idx=p.index;
  try{
@@ -209,9 +220,9 @@ function setToolbar(){
  }
  act('mute').innerHTML=icon(muted?'mute':'volume');
  act('sync').hidden=!B;act('third').hidden=!B;
- act('third').textContent=C?'Retirer C':'+ Vue C';
+ act('third').textContent=C?ui('Retirer C'):ui('+ Vue C');
  document.body.classList.toggle('triple',!!C);
- act('sync').innerHTML=icon('link')+esc(labels[sync]||({manual:'Manuel',peak:'Pic de vitesse'})[sync]);
+ act('sync').innerHTML=icon('link')+esc(labels[sync]||({manual:ui('Manuel'),peak:ui('Pic de vitesse')})[sync]);
  $('#mode').disabled=!A;
 }
 function fit(p){
@@ -225,12 +236,12 @@ function fit(p){
 }
 function makePane(id,data,index){
  const root=$('#'+id);root.hidden=false;
- root.innerHTML=`<div class="media"><div><video playsinline muted preload="auto"></video><canvas></canvas></div></div><div class="screenHead"></div><div class="screenFoot"></div>`;
+ root.innerHTML=`<div class="media"><div><video playsinline muted preload="auto"></video><canvas></canvas></div></div><span class="commandCue" hidden></span><div class="screenHead"></div><div class="screenFoot"></div>`;
  const media=root.querySelector('.media'),stage=media.firstElementChild,video=stage.querySelector('video'),canvas=stage.querySelector('canvas');
  const p={...data,id,root,media,stage,video,canvas,zoom:1,cx:.5,cy:.5,f:0,index:clamp(index||0,0,Math.max(0,data.state.segments.length-1))};
  canvas.width=p.info.w;canvas.height=p.info.h;
  video.muted=true;
- video.addEventListener('error',()=>message('Lecture H.264 impossible. Essaie Microsoft Edge ou Chrome.',true));
+ video.addEventListener('error',()=>message(ui('Lecture H.264 impossible. Essaie Microsoft Edge ou Chrome.'),true));
  video.addEventListener('loadedmetadata',()=>{fit(p);position(p,p.f);drawAll()});
  video.src='/movie/'+p.meta.id;
  video.addEventListener('seeked',()=>draw(p));
@@ -248,13 +259,14 @@ function updateHeaders(){
  if(!A)return;
  document.body.classList.remove('welcome');
  const m=A.meta;
- $('#title').innerHTML=esc(m.competition||m.lift!==A.state.lift?names[A.state.lift]:liftLabel(m))+` <span>${esc(setLabel(m))}</span>`;
- $('#context').textContent=[dated(m),m.week,m.rpe?'RPE '+fmt(m.rpe,m.rpe%1?1:0):'',fmt(A.info.fps,2)+' i/s'].filter(Boolean).join('   ·   ');
+ $('#editSeries').hidden=false;
+ $('#title').innerHTML=esc(m.lift!==A.state.lift?names[A.state.lift]:liftLabel(m))+` <span>${esc(setLabel(m))}</span>`;
+ $('#context').textContent=[dated(m),m.occasion?occasion(m):'',m.week,m.rpe?'RPE '+fmt(m.rpe,m.rpe%1?1:0):'',fmt(A.info.fps,2)+` ${ui("i/s")}`].filter(Boolean).join('   ·   ');
  for(const p of screens()){
   const {id,root,state,meta}=p;
-  root.querySelector('.screenHead').innerHTML=btn('library',badge(id)+`<span>${esc((p!==A&&A.meta.id!==meta.id?liftLabel(meta)+' · ':'')+weight(meta)+' · '+dated(meta))}</span>`,`data-slot="${id}" title="Choisir une série ${id}"`,'series')+
-  `<select data-replist="${id}" aria-label="Répétition ${id}">${state.segments.map((r,i)=>opt(i,'R'+(i+1)+(['short','partial'].includes(r.status)?' ?':''),i===p.index)).join('')||opt(0,'Série',true)}</select>`;
-  root.querySelector('.screenFoot').innerHTML=`<span class="stamp"></span>${id!=='A'?btn('swap',icon('swap')+(C?'':' Inverser'),`data-slot="${id}" title="Faire de ${id} la série principale"`):''}<span class="phase"></span>`;
+  root.querySelector('.screenHead').innerHTML=btn('library',badge(id)+`<span>${esc((p!==A&&A.meta.id!==meta.id?liftLabel(meta)+' · ':'')+weight(meta)+' · '+dated(meta))}</span>`,`data-slot="${id}" title="${ui("Choisir une série")} ${id}"`,'series')+
+  `<select data-replist="${id}" aria-label="${ui("Répétition")} ${id}">${state.segments.map((r,i)=>opt(i,'R'+(i+1)+(['short','partial'].includes(r.status)?' ?':''),i===p.index)).join('')||opt(0,ui('Série'),true)}</select>`;
+  root.querySelector('.screenFoot').innerHTML=`<span class="stamp"></span>${id!=='A'?btn('swap',icon('swap')+(C?'':` ${ui("Inverser")}`),`data-slot="${id}" title="${ui("Faire de")} ${id} ${ui("la série principale")}"`):''}<span class="phase"></span>`;
   fit(p);
  }
  $('#reps').innerHTML=A.state.segments.map((r,i)=>btn('rep','R'+(i+1)+(!kept(r)?' ?':''),`data-i="${i}" title="${statuses[r.status]} · ${fmt(timeOf(A,r.push),2)} s"`,i===A.index&&single?'on':'')).join('');
@@ -267,7 +279,7 @@ let adding=null;
 function total(p){return p.state.segments.filter(kept).length}
 function countHint(p){
  const n=total(p),wanted=p.meta.reps;
- return wanted?n+' / '+wanted:n+(n===1?' montée':' montées');
+ return wanted?n+' / '+wanted:n+(n===1?` ${ui("montée")}`:` ${ui("montées")}`);
 }
 function statusBar(){
  const s=A.state,work=running.get(s),expected=A.meta.reps;
@@ -275,11 +287,11 @@ function statusBar(){
  const detectButton=$('#detection');
  detectButton.disabled=!!work;
  detectButton.className=work?'loading':discrepancy?'warning':'';
- detectButton.textContent=work?'Détection · '+work.progress+' %':
-  !automaticLift(s)?'Mouvement ?':s.segments.length?countHint(A)+' · Vérifier':s.points.length?'Redétecter':A.scanned?'Revoir le suivi':'Détecter';
- detectButton.title=work?'Lecture disponible pendant la recherche des répétitions':
-  !automaticLift(s)?'Choisir le mouvement':'Vérifier les montées de la vidéo entière · '+countHint(A);
- $('#addRep').textContent='+ Rép.';
+ detectButton.textContent=work?`${ui("Détection ·")} `+work.progress+' %':
+  !automaticLift(s)?ui('Mouvement ?'):s.segments.length?countHint(A)+` ${ui("· Vérifier")}`:s.points.length?ui('Redétecter'):A.scanned?ui('Revoir le suivi'):ui('Détecter');
+ detectButton.title=work?ui('Lecture disponible pendant la recherche des répétitions'):
+  !automaticLift(s)?ui('Choisir le mouvement'):`${ui("Vérifier les montées de la vidéo entière ·")} `+countHint(A);
+ $('#addRep').textContent=ui('+ Rép.');
  $('#addRep').classList.toggle('warning',!!(expected&&total(A)<expected));
  $('#addRep').disabled=!!adding;
  $('#bands').innerHTML=single?'':s.segments.map((r,i)=>{
@@ -317,12 +329,12 @@ async function findAutomatic(p,explicit=false){
   if(!pane||s.rev!==rev||s.points.length||s.segments.length||adding||dirty||drawing)return;
   pane.scanned=true;
   if(!result.segments.length){
-   message('Aucune montée fiable. Choisis « Suivre la barre » ou ajoute une répétition.',true);return;
+   message(ui('Aucune montée fiable. Choisis « Suivre la barre » ou ajoute une répétition.'),true);return;
   }
   const apply=v=>{v.anchors=result.anchors;v.points=result.points;v.segments=result.segments;v.automatic=true};
   if(s.rev)await commit(pane,apply);else apply(s);
   refreshPassages(pane);
-  message('Vidéo '+pane.id+' · '+countHint(pane)+' · Vérifie le point suivi et chaque montée.');
+  message(`${ui("Vidéo")} `+pane.id+' · '+countHint(pane)+` ${ui("· Vérifie le point suivi et chaque montée.")}`);
  }catch(err){if(screens().some(v=>v.state===s))problem(err)}
  finally{running.delete(s);if(A)statusBar()}
 }
@@ -355,12 +367,12 @@ function atFrame(p,f){
 }
 async function startAdding(p){
  if(adding)return;
- if(p.state.segments.length>=80)return message('Maximum de 80 passages par vidéo.',true);
- if(draft.trim())return message('Enregistre ta note avant de modifier le découpage.');
+ if(p.state.segments.length>=80)return message(ui('Maximum de 80 passages par vidéo.'),true);
+ if(draft.trim())return message(ui('Enregistre ta note avant de modifier le découpage.'));
  focus=p.id;fullVideo(false);
  const action=adding={p,extra:[]};
  const finder=$('#finder');finder.hidden=false;
- finder.innerHTML=`<span id="guidance">Place la vidéo au début de la montée manquante.</span>${btn('placeRep','Marquer la montée','','primary')}${btn('cancelRep','Annuler')}`;
+ finder.innerHTML=`<span id="guidance">${ui("Place la vidéo au début de la montée manquante.")}</span>${btn('placeRep',ui('Marquer la montée'),'','primary')}${btn('cancelRep',ui('Annuler'))}`;
  statusBar();
  const original=p.f;
  try{action.extra=await lookForMissing(p)}catch(err){problem(err)}
@@ -377,8 +389,8 @@ function guideAdding(){
  if(!adding)return;
  const {p,extra}=adding;
  const match=extra.find(c=>Math.abs(timeOf(p,c.push)-sec(p))<.1);
- $('#guidance').textContent=p.id+' · '+fmt(sec(p),2)+' s · '+(match?'Montée retrouvée. Vérifie le départ.':'Place le curseur au début de la montée.');
- act('placeRep').textContent=match?'Ajouter cette rép.':'Marquer la montée';
+ $('#guidance').textContent=p.id+' · '+fmt(sec(p),2)+' s · '+(match?ui('Montée retrouvée. Vérifie le départ.'):ui('Place le curseur au début de la montée.'));
+ act('placeRep').textContent=match?ui('Ajouter cette rép.'):ui('Marquer la montée');
 }
 async function placeRep(){
  if(!adding)return;
@@ -386,13 +398,13 @@ async function placeRep(){
  pause();
  const item=extra.find(c=>Math.abs(timeOf(p,c.push)-sec(p))<.1)??manualRep(p.state.segments,p.info,p.f);
  if(!item||p.state.segments.some(r=>p.f>=r.start&&p.f<=r.top))
-  return message('Choisis une montée distincte des passages existants, avant la fin de la vidéo.',true);
+  return message(ui('Choisis une montée distincte des passages existants, avant la fin de la vidéo.'),true);
  const old=screens().map(v=>[v,rep(v)]);
  await commit(p,s=>{s.segments.push({...item,edited:true});s.segments.sort((a,b)=>a.push-b.push)});
  for(const [v,r] of old)if(r)v.index=Math.max(0,v.state.segments.indexOf(r));
  cancelAdding();const index=p.state.segments.findIndex(r=>r.push===item.push);
  selectRep(p,index);switchTab('markers');
- message('R'+(index+1)+' ajoutée. Vérifie le départ, la montée et la fin dans Repères.');
+ message('R'+(index+1)+` ${ui("ajoutée. Vérifie le départ, la montée et la fin dans Repères.")}`);
 }
 async function verifyReps(p){
  pause();focus=p.id;cancelAdding();
@@ -405,25 +417,25 @@ async function verifyReps(p){
  if(!screens().includes(p))return;
  if(extras.length)return startAdding(p);
  fullVideo(false);switchTab('markers');
- message('Aucune autre montée trouvée sur ce tracé. Utilise « + Rép. » ou corrige le suivi du disque.');
+ message(ui('Aucune autre montée trouvée sur ce tracé. Utilise « + Rép. » ou corrige le suivi du disque.'));
 }
 async function removeRep(p){
  const item=rep(p);
- if(!item||draft.trim())return message('Enregistre ta note avant de retirer un passage.');
- if(!confirm('Retirer R'+(p.index+1)+' avec ses repères et sa grille IPF ? Les notes et la vidéo restent intactes.'))return;
+ if(!item||draft.trim())return message(ui('Enregistre ta note avant de retirer un passage.'));
+ if(!confirm(ui('Retirer R')+(p.index+1)+` ${ui("avec ses repères et sa grille IPF ? Les notes et la vidéo restent intactes.")}`))return;
  pause();cancelAdding();
  const old=screens().map(v=>[v,rep(v)]);
  await commit(p,s=>s.segments.splice(s.segments.indexOf(item),1));
  for(const [v,r] of old)if(r&&r!==item)v.index=v.state.segments.indexOf(r);
- single=false;refreshPassages(p);message('Passage retiré. Vérifie la numérotation et RepOne.');
+ single=false;refreshPassages(p);message(ui('Passage retiré. Vérifie la numérotation et RepOne.'));
 }
 
 async function openVideo(id,slot='A',index=0,keep=false){
  if(dirty)return;
- if(draft.trim()&&slot==='A'&&A?.meta.id!==id&&!confirm('Abandonner la note non enregistrée de cette vidéo ?'))return;
+ if(draft.trim()&&slot==='A'&&A?.meta.id!==id&&!confirm(ui('Abandonner la note non enregistrée de cette vidéo ?')))return;
  const old=pane(slot),other=screens().find(view=>view!==old&&view.meta.id===id);
  close();cancelAdding();cancelDraw();pause();
- const data=other?.meta.id===id?other:await job('open/'+id,{},'Préparation de la série');
+ const data=other?.meta.id===id?other:await job('open/'+id,{},ui('Préparation de la série'));
  if(slot==='A'){if(A?.meta.id!==id)draft='';bound=null;focus='A'}
  dispose(old);
  if(slot==='A'&&!keep&&B&&B.state.lift!==data.state.lift){dispose(B);dispose(C);B=C=null}
@@ -445,7 +457,7 @@ function removeB(){
 }
 function swap(p){
  if(!p||p===A)return;
- cancelAdding();pause();if(draft.trim())return message('Enregistre ta note avant d’inverser les séries.');
+ cancelAdding();pause();if(draft.trim())return message(ui('Enregistre ta note avant d’inverser les séries.'));
  const shift=offset(p);
  for(const view of screens())view.offset=offset(view)-shift;
  if(p===B)[A,B]=[B,A];else [A,C]=[C,A];
@@ -460,14 +472,14 @@ function swap(p){
 function markText(m){
  const [a,b,c]=m.pts;
  if(m.type==='angle')return fmt(angle(a,b,c),1)+'°';
- if(m.type==='trunk')return fmt(vertical(a,b),1)+'° / verticale';
+ if(m.type==='trunk')return fmt(vertical(a,b),1)+ui('° / verticale');
  if(m.type==='line')return fmt(dist(a,b),1)+' px';
  if(['depth','elbow'].includes(m.type)){
   const dy=b[1]-a[1];
-  return fmt(Math.abs(dy),1)+' px '+(Math.abs(dy)<.5?'≈ même niveau':dy>0?'plus bas':'plus haut');
+  return fmt(Math.abs(dy),1)+' px '+(Math.abs(dy)<.5?ui('≈ même niveau'):dy>0?ui('plus bas'):ui('plus haut'));
  }
  if(m.type==='shoulder')return fmt(Math.abs(b[0]-a[0]),1)+' px · '+(b[0]<a[0]?'gauche':'droite');
- return m.type==='vertical'?'Verticale':'Horizontale';
+ return m.type==='vertical'?ui('Verticale'):ui('Horizontale');
 }
 function draw(p){
  const {canvas,info,state,f}=p,ctx=canvas.getContext('2d'),{w,h}=info;
@@ -534,11 +546,14 @@ function draw(p){
  }
  const stamp=p.root.querySelector('.stamp'),phase=p.root.querySelector('.phase');
  if(!stamp)return;
+ const cue=p.root.querySelector('.commandCue');
+ const label=tab==='ipf'?(cueAt(p,rep(p))||cueAt(p,r)):'';
+ cue.hidden=!label;cue.textContent=label;
  stamp.textContent=fmt(sec(p),3)+' s  ·  '+(p.f+1);
- let word=!r?'':f<r.start?'Départ':f<r.bottom?(state.lift==='deadlift'?'Au sol':'Descente'):f<r.push?'Bas':f<r.top?'Montée':r.status==='short'||r.status==='partial'?'Fin à revoir':'Fin';
- if(p!==A&&(sec(A)+offset(p)<0||sec(A)+offset(p)>p.info.pts.at(-1)))word='Hors plage';
- else if(trail&&points.length&&!points[f])word='Suivi perdu';
- phase.hidden=!word;phase.textContent=word;phase.classList.toggle('lost',word==='Suivi perdu');
+ let word=!r?'':f<r.start?ui('Départ'):f<r.bottom?(state.lift==='deadlift'?ui('Au sol'):ui('Descente')):f<r.push?ui('Bas'):f<r.top?ui('Montée'):r.status==='short'||r.status==='partial'?ui('Fin à revoir'):ui('Fin');
+ if(p!==A&&(sec(A)+offset(p)<0||sec(A)+offset(p)>p.info.pts.at(-1)))word=ui('Hors plage');
+ else if(trail&&points.length&&!points[f])word=ui('Suivi perdu');
+ phase.hidden=!word;phase.textContent=word;phase.classList.toggle('lost',word===ui('Suivi perdu'));
 }
 // Only the isolated repetition can borrow the distance scale of its peers.
 // Keep the physical timeline and local slope, without time or peak adjustment.
@@ -608,8 +623,8 @@ function plot(){
   read.unshift(`<span class="${p.id}">${p.id} ${fmt(now?.[1],metric?2:0)}${now?' '+unit:''}${metric&&!scaleOf(p.state)?'¹':''}</span>`);
  }
  g.beginPath();g.moveTo(x(sec(A)),4);g.lineTo(x(sec(A)),h-15);g.lineWidth=1.1;g.strokeStyle='#e6ebee';g.stroke();
- $('#readout').title=metric&&screens().some(p=>!scaleOf(p.state))?'¹ Échelle des autres répétitions. Temps vidéo et pente locale sans ajustement.':'';
- $('#readout').innerHTML=A.state.points.length?read.join(' · '):btn('track','Suivre la barre','', 'quiet');
+ $('#readout').title=metric&&screens().some(p=>!scaleOf(p.state))?ui('¹ Échelle des autres répétitions. Temps vidéo et pente locale sans ajustement.'):'';
+ $('#readout').innerHTML=A.state.points.length?read.join(' · '):btn('track',ui('Suivre la barre'),'', 'quiet');
 }
 function drawAll(){
  if(!A)return;
@@ -639,7 +654,7 @@ function coord(p,e){
 function zoomAt(p,z,x,y){
  p.zoom=clamp(z,1,5);p.cx=x/p.info.w;p.cy=y/p.info.h;fit(p);draw(p);
 }
-const hints={
+const hints=labelsFor({
  track:['Vise le centre du manchon ou du disque.'],zoom:['Clique sur la zone à agrandir.'],
  scale:['Premier bord de la longueur connue.','Second bord, dans le plan du point suivi.'],
  angle:['Premier segment','Sommet de l’angle','Fin du second segment'],
@@ -648,10 +663,10 @@ const hints={
  depth:['Sommet du genou','Dessus de la cuisse à la hanche, même côté'],
  elbow:['Sommet de l’épaule','Dessous du coude, même côté'],
  shoulder:['Centre de la barre','Avant du deltoïde']
-};
+});
 function cancelDraw(){drawing=null;$('#prompt').hidden=true;$('#screens').classList.remove('drawing');screens().forEach(draw)}
 function promptDraw(){
- $('#prompt').hidden=false;$('#prompt').textContent=drawing.slot+'  ·  '+hints[drawing.type][drawing.pts.length]+'   (Échap pour annuler)';
+ $('#prompt').hidden=false;$('#prompt').textContent=drawing.slot+'  ·  '+hints[drawing.type][drawing.pts.length]+`   ${ui("(Échap pour annuler)")}`;
 }
 function begin(type,slot=focus,extra={}){
  close();pause();cancelDraw();drawing={type,slot,pts:[],...extra};
@@ -660,7 +675,7 @@ function begin(type,slot=focus,extra={}){
 }
 async function tap(e,p){
  if(!drawing){if(playing)pause();return}
- if(p.id!==drawing.slot)return message('Place le point sur la vidéo '+drawing.slot+'.');
+ if(p.id!==drawing.slot)return message(`${ui("Place le point sur la vidéo")} `+drawing.slot+'.');
  const q=coord(p,e);drawing.pts.push(q);
  if(drawing.pts.length<hints[drawing.type].length){promptDraw();draw(p);return}
  const {type,pts,mm,reset,radius,calibration}=drawing;cancelDraw();
@@ -668,10 +683,10 @@ async function tap(e,p){
  if(type==='track'){
   const hadTrack=p.state.anchors.length>0;
   const anchors=(reset?[]:p.state.anchors.filter(a=>a.frame!==p.f)).concat([{frame:p.f,x:q[0],y:q[1],r:radius||21}]);
-  const data=await job('track/'+p.meta.id,{sha:p.info.sha,lift:p.state.lift,anchors},'Suivi de la barre · '+p.id);
+  const data=await job('track/'+p.meta.id,{sha:p.info.sha,lift:p.state.lift,anchors},`${ui("Suivi de la barre ·")} `+p.id);
   const old=p.state.segments;
   let keep=old.length>0&&old.some(s=>s.edited||Object.keys(s.assess||{}).length||Object.keys(s.events||{}).length);
-  if(old.length&&!keep)keep=!confirm(data.segments.length+' passages repérés. Remplacer les '+old.length+' découpages précédents ? Annuler conserve le découpage et applique le tracé.');
+  if(old.length&&!keep)keep=!confirm(data.segments.length+` ${ui("passages repérés. Remplacer les")} `+old.length+` ${ui("découpages précédents ? Annuler conserve le découpage et applique le tracé.")}`);
   await commit(p,s=>{
    s.points=data.points;s.anchors=anchors;s.automatic=false;
    if(calibration||reset&&hadTrack)s.scale=calibration||null;
@@ -681,10 +696,10 @@ async function tap(e,p){
   p.meta.analysed=true;getItem(p.meta.id).analysed=true;
   single=false;
   updateHeaders();drawAll();renderPanel();
-  return message(keep?'Tracé actualisé. Repères conservés.':data.segments.length+' passages proposés. Vérifie le découpage.');
+  return message(keep?ui('Tracé actualisé. Repères conservés.'):data.segments.length+` ${ui("passages proposés. Vérifie le découpage.")}`);
  }
- if(type==='scale'&&dist(...pts)<12)return message('Référence trop courte. Éloigne les deux points.',true);
- if(type==='angle'&&angle(...pts)===null)return message('Les trois points doivent former deux segments.',true);
+ if(type==='scale'&&dist(...pts)<12)return message(ui('Référence trop courte. Éloigne les deux points.'),true);
+ if(type==='angle'&&angle(...pts)===null)return message(ui('Les trois points doivent former deux segments.'),true);
  await commit(p,s=>{
   if(type==='scale')s.scale={pts,mm,frame:p.f};
   else s.marks.push({pts,type,frame:p.f});
@@ -696,7 +711,7 @@ const pill=(text)=>`<span class="subtitle">${esc(text)}</span>`;
 const group=(h,body)=>`<section>${h?'<h3>'+h+'</h3>':''}${body}</section>`;
 const spread=(a,b)=>`<div class="spread">${a}${b}</div>`;
 const seg=(acts)=>`<div class="seg">${acts}</div>`;
-const slotControl=()=>B?seg(screens().map(p=>btn('focus','Vidéo '+p.id,`data-slot="${p.id}"`,focus===p.id?'on':'')).join('')):'';
+const slotControl=()=>B?seg(screens().map(p=>btn('focus',`${ui("Vidéo")} `+p.id,`data-slot="${p.id}"`,focus===p.id?'on':'')).join('')):'';
 const timeLink=(p,f,label)=>btn('jump',label||fmt(timeOf(p,f),3)+' s',`data-slot="${p.id}" data-f="${f}"`,'quiet');
 function mismatch(p,e){
  const q=sensor(p);
@@ -707,40 +722,40 @@ function estimateDetails(p,estimate,profile){
  let html='';
  if(r&&s.lift==='deadlift'&&v.height){
   const before=frameAt(p.info.pts,timeOf(p,r.push)-.35);
-  html+=group('Revoir le tirage',seg([timeLink(p,before,'Avant'),timeLink(p,r.push,'Décollage'),
-   timeLink(p,v.peakFrame,'Pic'),timeLink(p,r.top,'Sommet')].join(''))+
-   '<p>Vérifie la prise de tension avant que le disque quitte le sol. Le sommet du tracé aide à revoir le verrouillage.</p>');
+  html+=group(ui('Revoir le tirage'),seg([timeLink(p,before,ui('Avant')),timeLink(p,r.push,ui('Décollage')),
+   timeLink(p,v.peakFrame,ui('Pic')),timeLink(p,r.top,ui('Sommet'))].join(''))+
+   `<p>${ui("Vérifie la prise de tension avant que le disque quitte le sol. Le sommet du tracé aide à revoir le verrouillage.")}</p>`);
  }
  if(estimate){
   const e=estimate,diff=q?.avg>0?e.avg-q.avg:null;
   const gap=q?.rom>0&&Math.abs(1000*e.height/q.rom-1)>.12;
   const warn=mismatch(p,e);
-  const detail=e.central?'Sumo · Le passage de '+(e.central.lower||10)+' à 90 % de la course prend '+fmt(e.central.span,3)+' s. Les '+e.timingN+' autres montées retenues ajoutent '+fmt(e.central.margin,3)+' s pour les extrémités. Durée estimée de '+fmt(e.central.duration,3)+' s.':e.shift?'Décalage de durée de +'+fmt(e.shift,3)+' s d’après '+e.timingN+' autres montées. La moyenne sans ce décalage est de '+fmt(e.rawAvg,3)+' m/s.':'La moyenne utilise la durée vidéo sans correction.';
-  const policy={outside:'Il y a moins de deux autres pics comparables à 25 % près.',mixed:'Les corrections des autres montées se contredisent.',small:'La correction est trop faible ou trop variable.'}[e.peakPolicy];
-  html+=group('Estimation avec RepOne',spread('<strong>'+fmt(e.avg,3)+' m/s</strong>',pill('R'+(p.index+1)+' · '+e.n+' autres montées'))+
-   (diff!==null?'<p class="'+(warn?'amber':'')+'">Écart avec RepOne · '+(diff>0?'+':'')+fmt(diff,3)+' m/s</p>':'')+
-   (warn?'<div class="cell amber">'+(gap?'Les courses diffèrent de plus de 12 %. ':'')+'Revérifie la série et les deux bornes. RepOne reste la référence.</div>':'')+
-   '<p>'+detail+' Les repères vidéo restent inchangés.</p>'+
-   '<details><summary>Détail du calcul</summary><p>Course estimée de '+fmt(e.height*1000,0)+' mm. L’échelle vient des courses RepOne des autres répétitions. Les mesures du capteur sur cette répétition sont exclues du calcul.</p>'+
-   '<p>Pic à l’échelle de la série · '+fmt(e.rawPeak,3)+' m/s. '+(e.peakPolicy==='tapered'?'Le pic est nettement plus rapide que les autres. Les images proches du pic ont plus de poids sur ±68 ms. Le pic de la 1.3 était de '+fmt(e.peak13,3)+' m/s.':e.peakPolicy==='local'?'Le pic utilise les écarts médians de '+e.peakN+' autres montées de vitesse comparable. La correction est réduite pour tenir compte du nombre de références.':e.peakN?'Le pic ajusté utilise aussi les pics de '+e.peakN+' autres montées.':'Aucun ajustement supplémentaire du pic.')+'</p>'+(e.peakPolicy==='tapered'?timeLink(p,e.peakFrame,'Revoir le pic estimé'):'')+(policy?'<p>Squat · '+policy+' Pic conservé à l’échelle de la série. En 1.2, le pic aurait été de '+fmt(e.previousPeak,3)+' m/s.</p>':'')+'</details>');
+  const detail=e.central?`${ui("Sumo · Le passage de")} `+(e.central.lower||10)+` ${ui("à 90 % de la course prend")} `+fmt(e.central.span,3)+` ${ui("s. Les")} `+e.timingN+` ${ui("autres montées retenues ajoutent")} `+fmt(e.central.margin,3)+` ${ui("s pour les extrémités. Durée estimée de")} `+fmt(e.central.duration,3)+' s.':e.shift?ui('Décalage de durée de +')+fmt(e.shift,3)+` ${ui("s d’après")} `+e.timingN+` ${ui("autres montées. La moyenne sans ce décalage est de")} `+fmt(e.rawAvg,3)+' m/s.':ui('La moyenne utilise la durée vidéo sans correction.');
+  const policy={outside:ui('Il y a moins de deux autres pics comparables à 25 % près.'),mixed:ui('Les corrections des autres montées se contredisent.'),small:ui('La correction est trop faible ou trop variable.')}[e.peakPolicy];
+  html+=group(ui('Estimation avec RepOne'),spread('<strong>'+fmt(e.avg,3)+' m/s</strong>',pill('R'+(p.index+1)+' · '+e.n+` ${ui("autres montées")}`))+
+   (diff!==null?'<p class="'+(warn?'amber':'')+`">${ui("Écart avec RepOne ·")} `+(diff>0?'+':'')+fmt(diff,3)+' m/s</p>':'')+
+   (warn?'<div class="cell amber">'+(gap?`${ui("Les courses diffèrent de plus de 12 %.")} `:'')+`${ui("Revérifie la série et les deux bornes. RepOne reste la référence.")}</div>`:'')+
+   '<p>'+detail+` ${ui("Les repères vidéo restent inchangés.")}</p>`+
+   `<details><summary>${ui("Détail du calcul")}</summary><p>${ui("Course estimée de")} `+fmt(e.height*1000,0)+` ${ui("mm. L’échelle vient des courses RepOne des autres répétitions. Les mesures du capteur sur cette répétition sont exclues du calcul.")}</p>`+
+   `<p>${ui("Pic à l’échelle de la série ·")} `+fmt(e.rawPeak,3)+' m/s. '+(e.peakPolicy==='tapered'?`${ui("Le pic est nettement plus rapide que les autres. Les images proches du pic ont plus de poids sur ±68 ms. Le pic de la 1.3 était de")} `+fmt(e.peak13,3)+' m/s.':e.peakPolicy==='local'?`${ui("Le pic utilise les écarts médians de")} `+e.peakN+` ${ui("autres montées de vitesse comparable. La correction est réduite pour tenir compte du nombre de références.")}`:e.peakN?`${ui("Le pic ajusté utilise aussi les pics de")} `+e.peakN+` ${ui("autres montées.")}`:ui('Aucun ajustement supplémentaire du pic.'))+'</p>'+(e.peakPolicy==='tapered'?timeLink(p,e.peakFrame,ui('Revoir le pic estimé')):'')+(policy?'<p>Squat · '+policy+` ${ui("Pic conservé à l’échelle de la série. En 1.2, le pic aurait été de")} `+fmt(e.previousPeak,3)+' m/s.</p>':'')+'</details>');
   const d=intervalCheck(s,p.info,p.meta,r,e);
-  if(d)html+=group('RepOne · course et durée plus courtes',
-   '<p>RepOne mesure '+fmt(q.rom,0)+' mm en '+fmt(q.duration,3)+' s. La montée vidéo complète dure '+fmt(v.up,3)+' s.</p>'+
-   seg([timeLink(p,r.push,'Décollage'),timeLink(p,d.frame,'Test à '+fmt(d.ts,3)+' s'),timeLink(p,r.top,'Sommet')].join(''))+
-   '<p>Si RepOne finit au sommet filmé, sa mesure commence après '+fmt(100*d.skipped,0)+' % de la course. Sur cet intervalle, la vidéo donne '+fmt(d.height*1000,0)+' mm et '+fmt(d.avg,3)+' m/s. À départ commun, elle donne '+fmt(d.earlyHeight*1000,0)+' mm.</p>'+
-   '<p class="amber">'+(d.consistent?'Un début plus tardif est plausible. ':'Les bornes restent incertaines. ')+'Ce test réutilise la durée du capteur. Il ne change ni la vitesse estimée ni les repères.</p>');
+  if(d)html+=group(ui('RepOne · course et durée plus courtes'),
+   `<p>${ui("RepOne mesure")} `+fmt(q.rom,0)+` ${ui("mm en")} `+fmt(q.duration,3)+` ${ui("s. La montée vidéo complète dure")} `+fmt(v.up,3)+' s.</p>'+
+   seg([timeLink(p,r.push,ui('Décollage')),timeLink(p,d.frame,`${ui("Test à")} `+fmt(d.ts,3)+' s'),timeLink(p,r.top,ui('Sommet'))].join(''))+
+   `<p>${ui("Si RepOne finit au sommet filmé, sa mesure commence après")} `+fmt(100*d.skipped,0)+` ${ui("% de la course. Sur cet intervalle, la vidéo donne")} `+fmt(d.height*1000,0)+` ${ui("mm et")} `+fmt(d.avg,3)+` ${ui("m/s. À départ commun, elle donne")} `+fmt(d.earlyHeight*1000,0)+' mm.</p>'+
+   '<p class="amber">'+(d.consistent?`${ui("Un début plus tardif est plausible.")} `:`${ui("Les bornes restent incertaines.")} `)+`${ui("Ce test réutilise la durée du capteur. Il ne change ni la vitesse estimée ni les repères.")}</p>`);
  }else if(r&&q&&s.points.length){
-  html+=group('Estimation avec RepOne','<p>Il faut un suivi net et deux autres montées avec des échelles cohérentes. Vérifie les repères ou calibre une distance.</p>');
+  html+=group(ui('Estimation avec RepOne'),`<p>${ui("Il faut un suivi net et deux autres montées avec des échelles cohérentes. Vérifie les repères ou calibre une distance.")}</p>`);
  }
  const range=frameSensitivity(s,p.info,r,estimate);
- if(range)html+=`<details><summary>Sensibilité à une image</summary>
-  <p>${estimate?'Estimation avec RepOne':'Moyenne vidéo'} · ${fmt(range.low,3)} à ${fmt(range.high,3)} m/s en déplaçant chaque borne d’une image dans les deux sens.</p>
-  <p>Les neuf combinaisons utilisent les positions et les temps réels, à échelle et correction constantes. Cette plage ne mesure pas les erreurs de suivi, de perspective ou du capteur.</p></details>`;
+ if(range)html+=`<details><summary>${ui("Sensibilité à une image")}</summary>
+  <p>${estimate?ui('Estimation avec RepOne'):ui('Moyenne vidéo')} · ${fmt(range.low,3)} ${ui("à")} ${fmt(range.high,3)} ${ui("m/s en déplaçant chaque borne d’une image dans les deux sens.")}</p>
+  <p>${ui("Les neuf combinaisons utilisent les positions et les temps réels, à échelle et correction constantes. Cette plage ne mesure pas les erreurs de suivi, de perspective ou du capteur.")}</p></details>`;
  if(profile){
-  html+=group('Profil personnel · autres dates',spread('<strong>'+fmt(profile.avg,3)+' m/s</strong>',pill(profile.days+' séances · '+profile.n+' rép.'))+
-   '<p>Estimation pour une montée complète. '+(profile.measured?'Course mesurée avec ton échelle':'Course habituelle supposée')+' de '+fmt(profile.distance*1000,0)+' mm et décalage de '+(profile.shift>0?'+':'')+fmt(profile.shift,3)+' s. Les mesures RepOne du jour sont exclues.</p>'+
-   (profile.combined?'<p>Sumo · Durée combinée à parts égales entre la montée complète corrigée et le passage de 15 à 90 % extrapolé selon les autres dates. Profil 1.3 · '+fmt(profile.avg13,3)+' m/s.</p>':'')+
-   '<details><summary>Séances du même exercice</summary><p>'+p.meta.profile.dates.map(d=>esc(d)).join(' · ')+'</p><p>Une prise de tension ou une amplitude différente peut changer la vitesse réelle. Le profil se recalcule à la réouverture.</p></details>');
+  html+=group(ui('Profil personnel · autres dates'),spread('<strong>'+fmt(profile.avg,3)+' m/s</strong>',pill(profile.days+` ${ui("séances ·")} `+profile.n+` ${ui("rép.")}`))+
+   `<p>${ui("Estimation pour une montée complète.")} `+(profile.measured?ui('Course mesurée avec ton échelle'):ui('Course habituelle supposée'))+` ${ui("de")} `+fmt(profile.distance*1000,0)+` ${ui("mm et décalage de")} `+(profile.shift>0?'+':'')+fmt(profile.shift,3)+` ${ui("s. Les mesures RepOne du jour sont exclues.")}</p>`+
+   (profile.combined?`<p>${ui("Sumo · Durée combinée à parts égales entre la montée complète corrigée et le passage de 15 à 90 % extrapolé selon les autres dates. Profil 1.3 ·")} `+fmt(profile.avg13,3)+' m/s.</p>':'')+
+   `<details><summary>${ui("Séances du même exercice")}</summary><p>`+p.meta.profile.dates.map(d=>esc(d)).join(' · ')+`</p><p>${ui("Une prise de tension ou une amplitude différente peut changer la vitesse réelle. Le profil se recalcule à la réouverture.")}</p></details>`);
  }
  return html;
 }
@@ -751,58 +766,58 @@ function measures(){
  const estimateRow=(label,key)=>row(label,(_,v,i)=>estimated[i]?fmt(estimated[i][key],3)+' m/s':'—');
  const row=(label,make)=>`<tr><td>${label}</td>${ps.map((v,i)=>`<td class="num ${v.id}">${make(values[i],v,i)}</td>`).join('')}</tr>`;
  const metric=(x,key,suffix)=>Number.isFinite(x[key])?(x.metric?fmt(x[key]*x.metric*(suffix?1:100),suffix?2:1)+(suffix?' m/s':' cm'):fmt(x[key],0)+(suffix?' px/s':' px')):'—';
- const table=`<table><thead>${row('Répétition',(_,v)=>badge(v.id)+' '+(rep(v)?'R'+(v.index+1):'Série'))}</thead><tbody>
-  ${row('Durée de montée',x=>x.up?fmt(x.up)+' s':'—')}
-  ${ps.some(v=>sensor(v)?.duration)?row('Durée RepOne',(_,v)=>sensor(v)?.duration?fmt(sensor(v).duration)+' s':'—'):''}
-  ${row('Moy. vidéo',x=>metric(x,'avg',true))}
-  ${estimated.some(Boolean)?estimateRow('Moy. estimée¹','avg'):''}
-  ${profiles.some(Boolean)?row('Profil personnel²',(_,v,i)=>profiles[i]?fmt(profiles[i].avg,3)+' m/s':'—'):''}
-  ${row('Moy. RepOne',(_,v)=>sensor(v)?.avg!=null?fmt(sensor(v).avg)+' m/s':'—')}
-  ${row('Pic vidéo',x=>metric(x,'peak',true))}
-  ${estimated.some(Boolean)?estimateRow('Pic estimé¹','peak'):''}
-  ${ps.some(v=>sensor(v)?.peak)?row('Pic RepOne',(_,v)=>sensor(v)?.peak?fmt(sensor(v).peak)+' m/s':'—'):''}
-  ${row('Course verticale',x=>metric(x,'height'))}
-  ${row('Écart horizontal',x=>metric(x,'rangeX'))}
-  ${row('Milieu · 30 à 70 %',x=>Number.isFinite(x.mid)?fmt(x.mid)+' s':'—')}
-  ${ps.some(v=>v.state.lift==='bench')?row('Bas → poussée',(x,v)=>v.state.lift==='bench'&&x.up?fmt(x.pause)+' s':'—'):''}
+ const table=`<table><thead>${row(ui('Répétition'),(_,v)=>badge(v.id)+' '+(rep(v)?'R'+(v.index+1):ui('Série')))}</thead><tbody>
+  ${row(ui('Durée de montée'),x=>x.up?fmt(x.up)+' s':'—')}
+  ${ps.some(v=>sensor(v)?.duration)?row(ui('Durée RepOne'),(_,v)=>sensor(v)?.duration?fmt(sensor(v).duration)+' s':'—'):''}
+  ${row(ui('Moy. vidéo'),x=>metric(x,'avg',true))}
+  ${estimated.some(Boolean)?estimateRow(ui('Moy. estimée¹'),'avg'):''}
+  ${profiles.some(Boolean)?row(ui('Profil personnel²'),(_,v,i)=>profiles[i]?fmt(profiles[i].avg,3)+' m/s':'—'):''}
+  ${row(ui('Moy. RepOne'),(_,v)=>sensor(v)?.avg!=null?fmt(sensor(v).avg)+' m/s':'—')}
+  ${row(ui('Pic vidéo'),x=>metric(x,'peak',true))}
+  ${estimated.some(Boolean)?estimateRow(ui('Pic estimé¹'),'peak'):''}
+  ${ps.some(v=>sensor(v)?.peak)?row(ui('Pic RepOne'),(_,v)=>sensor(v)?.peak?fmt(sensor(v).peak)+' m/s':'—'):''}
+  ${row(ui('Course verticale'),x=>metric(x,'height'))}
+  ${row(ui('Écart horizontal'),x=>metric(x,'rangeX'))}
+  ${row(ui('Milieu · 30 à 70 %'),x=>Number.isFinite(x.mid)?fmt(x.mid)+' s':'—')}
+  ${ps.some(v=>v.state.lift==='bench')?row(ui('Bas → poussée'),(x,v)=>v.state.lift==='bench'&&x.up?fmt(x.pause)+' s':'—'):''}
  </tbody></table>`;
- const stateText=!s.points.length?'Choisis le centre de la barre sur une image nette. L’outil cherchera les répétitions.':
-  !r?'Aucun passage sélectionné. Ajoute une répétition depuis Repères.':
-  !segmentMetrics(p).avg?'Montée incomplètement suivie ou repères inversés. Corrige le suivi.':
-  segmentMetrics(p).weak?'Suivi fragile sur cette montée. Vérifie le point image par image.':
-  'Montée du point suivi, vue en 2D. Δ horizontal = largeur totale du tracé.';
+ const stateText=!s.points.length?ui('Choisis le centre de la barre sur une image nette. L’outil cherchera les répétitions.'):
+  !r?ui('Aucun passage sélectionné. Ajoute une répétition depuis Repères.'):
+  !segmentMetrics(p).avg?ui('Montée incomplètement suivie ou repères inversés. Corrige le suivi.'):
+  segmentMetrics(p).weak?ui('Suivi fragile sur cette montée. Vérifie le point image par image.'):
+  ui('Montée du point suivi, vue en 2D. Δ horizontal = largeur totale du tracé.');
  const check=ps.filter((v,i)=>mismatch(v,estimated[i])).map(v=>v.id+' · R'+(v.index+1));
- let html=group('',spread('<h3>Phase concentrique</h3>',slotControl())+
- (check.length?'<div class="cell amber">Écart à vérifier · '+check.join(' et ')+'</div>':'')+(ps.some(rep)?table:'')+
- `${estimated.some(Boolean)?'<p>¹ Avec les autres répétitions de la série RepOne. Sur la courbe, seule l’échelle de distance change.</p>':''}${profiles.some(Boolean)?'<p>² D’après les autres dates du même exercice.</p>':''}<p>${stateText}</p>`+
- (r&&['short','partial'].includes(r.status)?'<p class="amber">Course partielle ou courte. Les chiffres décrivent uniquement ce passage.</p>':'')+
- (ps.some(v=>rep(v)&&!v.state.scale)?'<p>Calibre une distance pour mesurer directement la vidéo en m/s.</p>':'')+
- `<div class="line">${btn('track',icon('trail')+(s.points.length?'Ajuster le suivi':'Suivre la barre'),'',s.points.length?'':'primary')}${btn('calibrate',s.scale?'Échelle ✓':'Calibrer')}</div>`);
- if(running.has(s))html=group('Détection en cours','<p>Tu peux lire la vidéo entière pendant la recherche du disque et des montées.</p>')+html;
- else if(!s.points.length)html=group('Démarrage rapide',btn('circle',icon('zoom')+' Détecter le disque','','primary')+'<p>Choisis une image où le disque est entièrement visible. Confirme son contour pour proposer une échelle et suivre le centre.</p>')+html;
+ let html=group('',spread(`<h3>${ui("Phase concentrique")}</h3>`,slotControl())+
+ (check.length?`<div class="cell amber">${ui("Écart à vérifier ·")} `+check.join(` ${ui("et")} `)+'</div>':'')+(ps.some(rep)?table:'')+
+ `${estimated.some(Boolean)?`<p>${ui("¹ Avec les autres répétitions de la série RepOne. Sur la courbe, seule l’échelle de distance change.")}</p>`:''}${profiles.some(Boolean)?`<p>${ui("² D’après les autres dates du même exercice.")}</p>`:''}<p>${stateText}</p>`+
+ (r&&['short','partial'].includes(r.status)?`<p class="amber">${ui("Course partielle ou courte. Les chiffres décrivent uniquement ce passage.")}</p>`:'')+
+ (ps.some(v=>rep(v)&&!v.state.scale)?`<p>${ui("Calibre une distance pour mesurer directement la vidéo en m/s.")}</p>`:'')+
+ `<div class="line">${btn('track',icon('trail')+(s.points.length?ui('Ajuster le suivi'):ui('Suivre la barre')),'',s.points.length?'':'primary')}${btn('calibrate',s.scale?ui('Échelle ✓'):ui('Calibrer'))}</div>`);
+ if(running.has(s))html=group(ui('Détection en cours'),`<p>${ui("Tu peux lire la vidéo entière pendant la recherche du disque et des montées.")}</p>`)+html;
+ else if(!s.points.length)html=group(ui('Démarrage rapide'),btn('circle',icon('zoom')+` ${ui("Détecter le disque")}`,'','primary')+`<p>${ui("Choisis une image où le disque est entièrement visible. Confirme son contour pour proposer une échelle et suivre le centre.")}</p>`)+html;
  else if(s.scale&&sensor(p)?.avg&&segmentMetrics(p).avg){
   const x=segmentMetrics(p),ratio=x.avg*x.metric/sensor(p).avg;
-  if(Math.abs(1-ratio)>.15)html+=group('Écart entre les sources',`<p class="amber">Vidéo ${ratio>1?'+':''}${fmt((ratio-1)*100,0)} % par rapport à RepOne. Vérifie la série, le plan de l’échelle et les instants de départ et de fin. Le capteur reste la référence de cette série.</p>`);
+  if(Math.abs(1-ratio)>.15)html+=group(ui('Écart entre les sources'),`<p class="amber">${ui("Vidéo")} ${ratio>1?'+':''}${fmt((ratio-1)*100,0)} ${ui("% par rapport à RepOne. Vérifie la série, le plan de l’échelle et les instants de départ et de fin. Le capteur reste la référence de cette série.")}</p>`);
  }
  const explanation=estimateDetails(p,estimated[ps.indexOf(p)],profiles[ps.indexOf(p)]);
  if(sens||!m.sensors.length||m.lift!==s.lift)html+=explanation;
- if(s.automatic)html+=group('Suivi automatique','<p>Vérifie que le point reste au centre du disque sur toutes les répétitions. Corrige le suivi si nécessaire.</p>');
+ if(s.automatic)html+=group(ui('Suivi automatique'),`<p>${ui("Vérifie que le point reste au centre du disque sur toutes les répétitions. Corrige le suivi si nécessaire.")}</p>`);
  let body='';
- if(sensor(p)?.duration&&r&&Math.abs(segmentMetrics(p).up-sensor(p).duration)>.2)html+=`<div class="cell"><p class="amber">Écart de durée · ${fmt(Math.abs(segmentMetrics(p).up-sensor(p).duration))} s</p><p>La vidéo suit un point du disque ou du manchon. Vérifie les bornes de montée dans Repères. Le capteur peut retenir un autre intervalle.</p></div>`;
+ if(sensor(p)?.duration&&r&&Math.abs(segmentMetrics(p).up-sensor(p).duration)>.2)html+=`<div class="cell"><p class="amber">${ui("Écart de durée ·")} ${fmt(Math.abs(segmentMetrics(p).up-sensor(p).duration))} s</p><p>${ui("La vidéo suit un point du disque ou du manchon. Vérifie les bornes de montée dans Repères. Le capteur peut retenir un autre intervalle.")}</p></div>`;
  if(m.sensors.length&&m.lift===s.lift){
-  body=`<select id="sensor" aria-label="Série RepOne">${opt('none',m.sensors.length>1?'Choisir parmi '+m.sensors.length+' séries':'Dissocier la série',!sens)}
-   ${m.sensors.map(candidate=>opt(candidate.id,'Série '+candidate.number+(m.sensors.some(c=>c!==candidate&&c.number===candidate.number)?' · '+candidate.time.slice(11,22):'')+'  ·  '+candidate.values.map(t=>fmt(t.avg)).join(' / ')+' m/s',candidate===sens)).join('')}</select>`;
+  body=`<select id="sensor" aria-label="${ui("Série RepOne")}">${opt('none',m.sensors.length>1?`${ui("Choisir parmi")} `+m.sensors.length+` ${ui("séries")}`:ui('Dissocier la série'),!sens)}
+   ${m.sensors.map(candidate=>opt(candidate.id,`${ui("Série")} `+candidate.number+(m.sensors.some(c=>c!==candidate&&c.number===candidate.number)?' · '+candidate.time.slice(11,22):'')+'  ·  '+candidate.values.map(t=>fmt(t.avg)).join(' / ')+' m/s',candidate===sens)).join('')}</select>`;
   if(sens){
    const current=sensor(p),avgs=sens.values.map(q=>q.avg).filter(n=>n>0);
-   body+=`<table><thead><tr><th>Rép.</th><th>Moy.</th><th>Pic</th><th>Course</th></tr></thead><tbody>${sens.values.map(q=>`<tr class="${q===current?'selected':''}"><td>R${q.rep}</td><td>${fmt(q.avg)}</td><td>${fmt(q.peak)}</td><td>${fmt(q.rom,0)} mm</td></tr>`).join('')}</tbody></table>
-   <p>Vitesses en m/s · ${s.sensor?'Série choisie':'Correspondance unique'}${avgs.length>1&&avgs.length===sens.values.length?' · Perte du meilleur au dernier effort '+fmt(100*(1-avgs.at(-1)/Math.max(...avgs)),1)+' %':''}.</p>`;
-   if(!current)body+='<p class="amber">Aucune vitesse attribuée à ce passage. Vérifie le nombre et l’ordre des répétitions.</p>';
-  }else body+='<p>Choisis la série filmée pour associer ses mesures.</p>';
- }else if(concealed(m))body='<p>Les mesures resteront masquées jusqu’au choix de la série.</p>';
- else body=`<p>Pas de série identique trouvée pour cette date, cet exercice, cette charge et ce nombre de répétitions.</p>`;
- if(m.sensorWeek==='CSV local')body+='<p>Export RepOne importé sur ce PC.</p>';
- else if(m.sensors.length&&m.sensorWeek&&m.sensorWeek!==m.week)body+='<p>Export cumulatif de '+esc(m.sensorWeek)+'.</p>';
- if(!sens&&m.sensors.length&&m.lift===s.lift)html=group('Choisir la série RepOne · '+p.id,body)+html+explanation;
+   body+=`<table><thead><tr><th>${ui("Rép.")}</th><th>${ui("Moy.")}</th><th>${ui("Pic")}</th><th>${ui("Course")}</th></tr></thead><tbody>${sens.values.map(q=>`<tr class="${q===current?'selected':''}"><td>R${q.rep}</td><td>${fmt(q.avg)}</td><td>${fmt(q.peak)}</td><td>${fmt(q.rom,0)} mm</td></tr>`).join('')}</tbody></table>
+   <p>${ui("Vitesses en m/s ·")} ${s.sensor?ui('Série choisie'):ui('Correspondance unique')}${avgs.length>1&&avgs.length===sens.values.length?` ${ui("· Perte du meilleur au dernier effort")} `+fmt(100*(1-avgs.at(-1)/Math.max(...avgs)),1)+' %':''}.</p>`;
+   if(!current)body+=`<p class="amber">${ui("Aucune vitesse attribuée à ce passage. Vérifie le nombre et l’ordre des répétitions.")}</p>`;
+  }else body+=`<p>${ui("Choisis la série filmée pour associer ses mesures.")}</p>`;
+ }else if(concealed(m))body=`<p>${ui("Les mesures resteront masquées jusqu’au choix de la série.")}</p>`;
+ else body=`<p>${ui("Pas de série identique trouvée pour cette date, cet exercice, cette charge et ce nombre de répétitions.")}</p>`;
+ if(m.sensorWeek==='CSV local')body+=`<p>${ui("Export RepOne importé sur ce PC.")}</p>`;
+ else if(m.sensors.length&&m.sensorWeek&&m.sensorWeek!==m.week)body+=`<p>${ui("Export cumulatif de")} `+esc(m.sensorWeek)+'.</p>';
+ if(!sens&&m.sensors.length&&m.lift===s.lift)html=group(`${ui("Choisir la série RepOne ·")} `+p.id,body)+html+explanation;
  else html+=group('RepOne · '+p.id,body);
  if(s.segments.length){
   const derived=s.segments.map(a=>velocityEstimate(s,p.info,m,a)),show=derived.some(Boolean);
@@ -811,99 +826,97 @@ function measures(){
    return e&&q?.avg>0?[{i,err:Math.abs(e.avg-q.avg)}]:[];
   });
   const worst=errors.slice().sort((a,b)=>b.err-a.err)[0];
-  const agreement=errors.length?`<div class="cell"><strong>Écart absolu moyen · ${fmt(errors.reduce((a,e)=>a+e.err,0)/errors.length,3)} m/s</strong>
-   <p>${errors.length} sur ${s.segments.filter(kept).length} montées comparées à RepOne.</p>
-   ${spread('Écart maximal',btn('rep','R'+(worst.i+1)+' · '+fmt(worst.err,3)+' m/s',`data-i="${worst.i}" data-slot="${p.id}"`,'quiet'))}</div>`:'';
-  html+=group('Toutes les montées · '+p.id,`<table><thead><tr><th>Rép.</th><th>Durée</th><th>Vidéo</th>${show?'<th>Est.¹</th>':''}<th>RepOne</th></tr></thead><tbody>${s.segments.map((a,i)=>{
+  const agreement=errors.length?`<div class="cell"><strong>${ui("Écart absolu moyen ·")} ${fmt(errors.reduce((a,e)=>a+e.err,0)/errors.length,3)} m/s</strong>
+   <p>${errors.length} ${ui("sur")} ${s.segments.filter(kept).length} ${ui("montées comparées à RepOne.")}</p>
+   ${spread(ui('Écart maximal'),btn('rep','R'+(worst.i+1)+' · '+fmt(worst.err,3)+' m/s',`data-i="${worst.i}" data-slot="${p.id}"`,'quiet'))}</div>`:'';
+  html+=group(`${ui("Toutes les montées ·")} `+p.id,`<table><thead><tr><th>${ui("Rép.")}</th><th>${ui("Durée")}</th><th>${ui("Vidéo")}</th>${show?'<th>Est.¹</th>':''}<th>RepOne</th></tr></thead><tbody>${s.segments.map((a,i)=>{
    const v=summary(s,p.info,a),q=sensorRep(s,m,a);
    return `<tr class="${i===p.index?'selected':''}"><td>${btn('rep','R'+(i+1)+(['short','partial'].includes(a.status)?' ?':''),`data-i="${i}" data-slot="${p.id}"`,'quiet')}</td><td>${fmt(v.up)} s</td><td>${metric(v,'avg',true)}</td>${show?'<td>'+fmt(derived[i]?.avg,3)+'</td>':''}<td>${q?fmt(q.avg)+(show?'':' m/s'):'—'}</td></tr>`;
-  }).join('')}</tbody></table>${show?'<p>¹ Estimation avec les autres répétitions et moyenne RepOne en m/s.</p>':''}${agreement}`);
+  }).join('')}</tbody></table>${show?`<p>${ui("¹ Estimation avec les autres répétitions et moyenne RepOne en m/s.")}</p>`:''}${agreement}`);
  }
  return (concealed(m)?studies.strip(m):'')+html+source(p);
 }
 function source(p){
  const m=p.meta;
- return group('Vidéo source',`<p style="overflow-wrap:anywhere">${esc(m.file)}</p><p>${p.info.w} × ${p.info.h} · ${p.info.frames} images · ${fmt(p.info.fps)} i/s</p>${m.dateWarning?'<p class="amber">Date du nom incohérente avec la semaine. Vérification nécessaire.</p>':''}${btn('metadata','Décrire la série')}`);
+ return group(ui('Vidéo source'),`<p style="overflow-wrap:anywhere">${esc(m.file)}</p><p>${p.info.w} × ${p.info.h} · ${p.info.frames} ${ui("images ·")} ${fmt(p.info.fps)} ${ui("i/s")}</p>${m.dateWarning?`<p class="amber">${ui("Date du nom incohérente avec la semaine. Vérification nécessaire.")}</p>`:''}${btn('metadata',ui('Décrire la série'))}`);
 }
 function poseInfo(p){
  const row=poseAt(p.pose,p.f);
- if(!pose||!row)return '<p>'+(pose?'Articulations non détectées à cet instant. Utilise les angles manuels.':'Active la posture pour estimer les angles visibles.')+'</p>';
+ if(!pose||!row)return '<p>'+(pose?ui('Articulations non détectées à cet instant. Utilise les angles manuels.'):ui('Active la posture pour estimer les angles visibles.'))+'</p>';
  const l=bodyAngles(row),r=bodyAngles(row,7);
  const show=v=>v===null?'—':fmt(v,0)+'°';
- return `<table><thead><tr><th>Estimation 2D</th><th class="blue">Gauche</th><th class="amber">Droite</th></tr></thead><tbody>${Object.keys(l).map(k=>`<tr><td>${k}${k==='Tronc'?' / verticale':''}</td><td>${show(l[k])}</td><td>${show(r[k])}</td></tr>`).join('')}</tbody></table>`;
+ return `<table><thead><tr><th>${ui("Estimation 2D")}</th><th class="blue">${ui("Gauche")}</th><th class="amber">${ui("Droite")}</th></tr></thead><tbody>${Object.keys(l).map(k=>`<tr><td>${ui(k)}${k==='Tronc'?` ${ui("/ verticale")}`:''}</td><td>${show(l[k])}</td><td>${show(r[k])}</td></tr>`).join('')}</tbody></table>`;
 }
 function markers(){
  const p=chosen(),r=rep(p),s=p.state;
- const tr=(k)=>`<tr><td>${labels[k]}</td><td>${timeLink(p,r[k])}</td><td>${btn('setphase','Placer ici',`data-key="${k}"`)}</td></tr>`;
- return group('',spread('<h3>Découpage '+(r?'· R'+(p.index+1):'')+'</h3>',slotControl())+
- (r?`<select id="status" aria-label="Statut du passage">${Object.entries(statuses).map(([k,v])=>opt(k,v,k===r.status)).join('')}</select>
- <table>${phases.map(tr).join('')}</table><p>Les temps sont proposés d’après le tracé. Positionne la vidéo, puis choisis « Placer ici » pour les corriger.</p>`:'<p>Repère la barre ou définis les phases manuellement.</p>')+
- `<div class="line">${btn('newrep','+ Répétition',`data-slot="${p.id}"`)}${btn('track','Suivre la barre')}</div>`)+
- group('Revoir la série',`<div class="line">${btn('rescan','Chercher les montées',`data-slot="${p.id}"`)}${r?btn('removeRep','Retirer R'+(p.index+1),`data-slot="${p.id}"`,'quiet'):''}</div><p>Lecture entière avec V. Pour ajouter une répétition, appuie sur R puis place le curseur au début de la montée.</p>`)+
- group('Position du corps',`<div id="poseInfo">${poseInfo(p)}</div>${btn('detect','Analyser '+(r?'cette répétition':'les 4 s autour de l’image'))}<p>Angles projetés. Les disques, vêtements et montants peuvent masquer ou déplacer les articulations estimées.</p>`)+
- group('Tracés sur image',`<div class="line">${btn('draw','+ Tracer')}${btn('calibrate','Échelle')}</div>`+
- s.marks.map((m,i)=>spread(timeLink(p,m.frame),`<span>${markText(m)}</span>`+btn('erase',icon('close'),`data-i="${i}" title="Retirer ce tracé"`,'icon'))).join(''))+source(p);
+ const tr=(k)=>`<tr><td>${labels[k]}</td><td>${timeLink(p,r[k])}</td><td>${btn('setphase',ui('Placer ici'),`data-key="${k}"`)}</td></tr>`;
+ return group('',spread(`<h3>${ui("Découpage")} `+(r?'· R'+(p.index+1):'')+'</h3>',slotControl())+
+ (r?`<select id="status" aria-label="${ui("Statut du passage")}">${Object.entries(statuses).map(([k,v])=>opt(k,v,k===r.status)).join('')}</select>
+ <table>${phases.map(tr).join('')}</table><p>${ui("Les temps sont proposés d’après le tracé. Positionne la vidéo, puis choisis « Placer ici » pour les corriger.")}</p>`:`<p>${ui("Repère la barre ou définis les phases manuellement.")}</p>`)+
+ `<div class="line">${btn('newrep',ui('+ Répétition'),`data-slot="${p.id}"`)}${btn('track',ui('Suivre la barre'))}</div>`)+
+ group(ui('Revoir la série'),`<div class="line">${btn('rescan',ui('Chercher les montées'),`data-slot="${p.id}"`)}${r?btn('removeRep',ui('Retirer R')+(p.index+1),`data-slot="${p.id}"`,'quiet'):''}</div><p>${ui("Lecture entière avec V. Pour ajouter une répétition, appuie sur R puis place le curseur au début de la montée.")}</p>`)+
+ group(ui('Position du corps'),`<div id="poseInfo">${poseInfo(p)}</div>${btn('detect',`${ui("Analyser")} `+(r?ui('cette répétition'):ui('les 4 s autour de l’image')))}<p>${ui("Angles projetés. Les disques, vêtements et montants peuvent masquer ou déplacer les articulations estimées.")}</p>`)+
+ group(ui('Tracés sur image'),`<div class="line">${btn('draw',ui('+ Tracer'))}${btn('calibrate',ui('Échelle'))}</div>`+
+ s.marks.map((m,i)=>spread(timeLink(p,m.frame),`<span>${markText(m)}</span>`+btn('erase',icon('close'),`data-i="${i}" title="${ui("Retirer ce tracé")}"`,'icon'))).join(''))+source(p);
 }
-const events={
+const events=labelsFor({
  squat:{squat:'Squat',rack:'Rack'},
  bench:{start:'Start',still:'Arrêt observé',press:'Press',rack:'Rack'},
  deadlift:{locked:'Position tenue',down:'Down'}
-};
+});
 function eventRows(p,r){
  const times=r.events||{};
  const interval=(a,b)=>Number.isInteger(times[a])&&Number.isInteger(times[b])?timeOf(p,times[b])-timeOf(p,times[a]):null;
  const stop=interval('still','press');
- return `<details id="signals"><summary>Commandes et immobilité</summary>
- <p>Active le son de A pour retrouver les commandes. Place chaque repère sur son image. Laisse les commandes absentes sans horodatage.</p>
- <table>${Object.entries(events[p.state.lift]).map(([key,name])=>`<tr><td>${name}</td><td>${times[key]!=null?timeLink(p,times[key]):'—'}</td><td>${btn('event',times[key]===p.f?'Effacer':'Placer ici',`data-key="${key}"`)}</td></tr>`).join('')}</table>
- ${stop==null?'':`<p class="lime">Arrêt observé → Press · ${fmt(stop,3)} s</p>`}</details>`;
+ return `<details id="signals"><summary>${ui("Commandes et immobilité")}</summary>
+ <p>${p.state.lift==='deadlift'?lang('Aucun signal de départ. ','No start signal. '):''}${ui("Active le son de A pour retrouver les commandes. Place chaque repère sur son image. Laisse les commandes absentes sans horodatage.")}</p>
+ <table>${Object.entries(events[p.state.lift]).map(([key,name])=>`<tr><td>${name}</td><td>${times[key]!=null?timeLink(p,times[key]):'—'}</td><td>${btn('event',ui('Placer ici'),`data-key="${key}"`)}${Number.isInteger(times[key])?btn("event","×",`data-key="${key}" data-clear="1" aria-label="${ui("Effacer")} ${name}"`,"quiet"):""}</td></tr>`).join('')}</table>
+ ${stop==null?'':`<p class="lime">${ui("Arrêt observé → Press ·")} ${fmt(stop,3)} s</p>`}</details>`;
 }
 function ipf(){
- const p=chosen(),s=p.state,r=rep(p),items=criteria[s.lift],marks=r?.assess||{};
- const flags=Object.values(marks).map(a=>a.value);
- const title=flags.includes('risk')?'Point à revoir':flags.length&&flags.filter(v=>v==='visible').length===items.length?'Critères cochés par toi':'Examen incomplet';
+ const p=chosen(),s=p.state,r=rep(p),items=checks(s.lift),marks=r?.assess||{};
  const t=s.lift==='bench'?'elbow':s.lift==='squat'?'depth':'shoulder';
- return group('',spread('<h3>Grille IPF'+(r?' · R'+(p.index+1):'')+'</h3>',slotControl())+
-  `<p>Observation personnelle, sans décision arbitrale. Si un côté ou une commande manque, choisis « Masqué » ou « Incertain ».</p>${!p.meta.competition?'<p class="amber">Variante ou mouvement à préciser. Vérifie la pertinence de ces critères.</p>':''}`+
-  (!r?btn('newrep','Définir une répétition',`data-slot="${p.id}"`):!items.length?btn('metadata','Choisir le mouvement'):
-  `<div class="cell">${spread('<strong>'+title+'</strong>',pill(flags.length+' / '+items.length))}
-  ${s.lift==='bench'?'<p>Bas → montée '+fmt(segmentMetrics(p).pause,3)+' s. Vérifie séparément le contact, l’immobilité et le signal.</p>':''}
-  <p>${s.lift==='squat'?'Hanche et genou du même côté. Un niveau égal ne suffit pas.':s.lift==='bench'?'Mesure chaque côté séparément si visible.':'Utilise une vue de profil à la fin du tirage.'}</p></div>
-  ${btn('tool',t==='depth'?'Tracer genou → hanche':t==='elbow'?'Tracer épaule → coude':'Tracer barre → deltoïde',`data-type="${t}"`)}
-  ${eventRows(p,r)}
-  ${items.map(([phase,name,detail],i)=>{
-   const key=s.lift+i,v=marks[key];
-   return `<div class="criterion">${spread('<strong>'+name+'</strong>',timeLink(p,v?.frame??r[phase]))}
+ return group('',spread(`<h3>${ui("Grille IPF")}`+(r?' · R'+(p.index+1):'')+'</h3>',slotControl())+
+  (!p.meta.competition?`<p class="amber">${ui("Variante ou mouvement à préciser. Vérifie la pertinence de ces critères.")}</p>`:'')+
+  (!r?btn('newrep',ui('Définir une répétition'),`data-slot="${p.id}"`):!items.length?btn('metadata',ui('Choisir le mouvement')):
+  `${platform(p,r,timeLink)}<div class="ipfActions">${eventRows(p,r)}
+  ${s.lift==='bench'?`<p>${ui("Bas → montée")} `+fmt(segmentMetrics(p).pause,3)+` ${ui("s. Vérifie séparément le contact, l’immobilité et le signal.")}</p>`:''}
+  <p>${s.lift==='squat'?ui('Hanche et genou du même côté. Un niveau égal ne suffit pas.'):s.lift==='bench'?ui('Mesure chaque côté séparément si visible.'):ui('Utilise une vue de profil à la fin du tirage.')}</p></div>
+  ${btn('tool',t==='depth'?ui('Tracer genou → hanche'):t==='elbow'?ui('Tracer épaule → coude'):ui('Tracer barre → deltoïde'),`data-type="${t}"`)}
+  ${!p.pose&&canPose?btn('detect',lang('Estimer les angles','Estimate angles')):''}
+  ${items.map(({phase,title:name,detail,code,key})=>{
+   const v=marks[key];
+   return `<div class="criterion">${spread('<strong>'+name+'</strong>',timeLink(p,v?.frame??r[phase]))}${card(code)}
    <p>${detail}</p>${seg(Object.entries(votes).map(([code,label])=>btn('vote',label,`data-key="${key}" data-value="${code}" aria-pressed="${v?.value===code}"`,code+(v?.value===code?' on':''))).join(''))}</div>`;
-  }).join('')}<p>Chaque réponse mémorise l’image affichée. Reclique pour l’effacer. La grille couvre les principaux points techniques.</p>
-  <a target="_blank" rel="noopener noreferrer" href="${rulebook}#page=${rulePage[s.lift]}">Règlement IPF · mars 2026, v3 ↗</a>`));
+  }).join('')}<p>${ui("Chaque réponse mémorise l’image affichée. Reclique pour l’effacer. La grille couvre les principaux points techniques.")}</p>
+  <a target="_blank" rel="noopener noreferrer" href="${rulebook}#page=${rulePage[s.lift]}">${ui("Règlement IPF · mars 2026, v3 ↗")}</a>`));
 }
 function noteContext(n){
  return [n.date,n.exercise||names[n.lift],n.weight?n.weight+' '+(n.unit||''):'',n.rpe!=null?'RPE '+n.rpe:'',
-  n.avg!=null?'RepOne '+fmt(n.avg)+' m/s (série '+n.number+')':'',...(n.angles||[]).map(a=>fmt(a,1)+'°')].filter(Boolean).join(' · ');
+  n.avg!=null?'RepOne '+fmt(n.avg)+` ${ui("m/s (série")} `+n.number+')':'',...(n.angles||[]).map(a=>fmt(a,1)+'°')].filter(Boolean).join(' · ');
 }
 function noteBox(n,lookup=false){
- return `<div class="cell stack">${spread('<strong>'+esc(n.kind)+'</strong>',btn('revisit',(n.rep?'R'+n.rep+' · ':'')+fmt(n.time,3)+' s',`data-id="${n.id}"`,'quiet'))}
+ return `<div class="cell stack">${spread('<strong>'+esc(ui(n.kind))+'</strong>',btn('revisit',(n.rep?'R'+n.rep+' · ':'')+fmt(n.time,3)+' s',`data-id="${n.id}"`,'quiet'))}
  ${lookup?pill(n.source.split('/').at(-1)):''}${pill(noteContext(n))}<div class="note">${esc(n.text)}</div>
- ${lookup&&A&&n.sha!==A.info.sha&&getItem(n.video)?btn('revisit','Comparer dans B',`data-id="${n.id}" data-slot="B"`,'quiet'):''}</div>`;
+ ${lookup&&A&&n.sha!==A.info.sha&&getItem(n.video)?btn('revisit',ui('Comparer dans B'),`data-id="${n.id}" data-slot="B"`,'quiet'):''}</div>`;
 }
 const ownNotes=p=>book.filter(n=>n.sha===p.info.sha);
 const kinds=['Observation','Sensation','Hypothèse','Question au coach','Commentaire'];
 function notesPanel(){
  const rows=ownNotes(A);
  const linked=book.filter(n=>n.sha!==A.info.sha&&n.lift===A.state.lift&&(!n.exercise||!A.meta.exercise||n.exercise===A.meta.exercise));
- return group('Annoter la vidéo A',`<select id="noteKind" aria-label="Type de note">${kinds.map(k=>opt(k,k,k===kind)).join('')}</select>
- <textarea id="noteText" maxlength="4000" placeholder="Ce que tu vois, ce que tu as senti ou ce que tu veux vérifier…" aria-label="Nouvelle note">${esc(draft)}</textarea>
- ${spread(`<span id="at" class="subtitle">${fmt(bound?.time??sec(A),3)} s</span>`,btn('saveNote','Enregistrer la note','','primary'))}
- <p>La première frappe fixe l’image. Les notes restent sur ce PC. Aucune question n’est envoyée.</p>`)+
- (A.meta.fact?group('Revue du projet',`<p>${esc(A.meta.fact)}</p>`):'')+
- group('Notes de la série · '+rows.length,rows.map(n=>noteBox(n)).join('')||'<p>Les notes horodatées apparaîtront ici et dans le carnet.</p>')+
- (linked.length?group('Même mouvement · autres séries',linked.slice(0,6).map(n=>noteBox(n,true)).join('')+btn('book','Tout le carnet')):'');
+ return group(ui('Annoter la vidéo A'),`<select id="noteKind" aria-label="${ui("Type de note")}">${kinds.map(k=>opt(k,ui(k),k===kind)).join('')}</select>
+ <textarea id="noteText" maxlength="4000" placeholder="${ui("Ce que tu vois, ce que tu as senti ou ce que tu veux vérifier…")}" aria-label="${ui("Nouvelle note")}">${esc(draft)}</textarea>
+ ${spread(`<span id="at" class="subtitle">${fmt(bound?.time??sec(A),3)} s</span>`,btn('saveNote',ui('Enregistrer la note'),'','primary'))}
+ <p>${ui("La première frappe fixe l’image. Les notes restent sur ce PC. Aucune question n’est envoyée.")}</p>`)+
+ (A.meta.fact?group(ui('Revue du projet'),`<p>${esc(A.meta.fact)}</p>`):'')+
+ group(`${ui("Notes de la série ·")} `+rows.length,rows.map(n=>noteBox(n)).join('')||`<p>${ui("Les notes horodatées apparaîtront ici et dans le carnet.")}</p>`)+
+ (linked.length?group(ui('Même mouvement · autres séries'),linked.slice(0,6).map(n=>noteBox(n,true)).join('')+btn('book',ui('Tout le carnet'))):'');
 }
 function renderPanel(){
  const showSignals=$('#signals')?.open;
  $$('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
- if(!A){panel.innerHTML=group('Première série','<p>Ajoute une vidéo et indique le mouvement pour détecter les montées. Tu pourras isoler les répétitions, les comparer et garder des notes sur chaque image.</p>');return}
+ if(!A){panel.innerHTML=group(ui('Première série'),`<p>${ui("Ajoute une vidéo et indique le mouvement pour détecter les montées. Tu pourras isoler les répétitions, les comparer et garder des notes sur chaque image.")}</p>`);return}
  const pos=panel.scrollTop;
  panel.innerHTML=({measures,ipf,markers,notes:notesPanel})[tab]();panel.scrollTop=pos;
  if(showSignals&&$('#signals'))$('#signals').open=true;
@@ -912,78 +925,87 @@ function switchTab(v){tab=v;renderPanel();panel.scrollTop=0;drawAll()}
 
 
 function library(slot='A'){
- liftFilter=slot!=='A'?A.state.lift:'';videoFilter='';pendingSensor=false;
- openModal(slot!=='A'?'Comparer avec la vidéo '+slot:'Bibliothèque',
+ varFilter='';contextFilter='';liftFilter=slot!=='A'?A.state.lift:'';videoFilter='';pendingSensor=false;
+ openModal(slot!=='A'?`${ui("Comparer avec la vidéo")} `+slot:ui('Bibliothèque'),
  `<div class="stack"><div class="line">
- ${btn('import',icon('plus')+' Ajouter une vidéo','','primary')}
- ${personal?'':btn('demo','Essayer la simulation')}
- ${btn('refresh',icon('refresh')+' Actualiser',`data-slot="${slot}"`)}
+ ${btn('import',icon('plus')+` ${ui("Ajouter une vidéo")}`,'','primary')}
+ ${personal?'':btn('demo',ui('Essayer la simulation'))}
+ ${btn('refresh',icon('refresh')+` ${ui("Actualiser")}`,`data-slot="${slot}"`)}
  </div><input type="file" id="files" accept="video/mp4,video/quicktime,video/webm,.m4v,.mkv,.mov" hidden>
- <p>${personal?'Dépose tes fichiers dans A_DEPOSER_ICI ou choisis une vidéo à y copier. Les vidéos classées restent à leur emplacement.':'Une copie de la vidéo est conservée dans ta bibliothèque locale.'}</p>
- <input type="search" id="search" aria-label="Rechercher une vidéo" placeholder="Rechercher une charge, une date, une variante…" autocomplete="off">
+ <p>${personal?ui('Dépose tes fichiers dans A_DEPOSER_ICI ou choisis une vidéo à y copier. Les vidéos classées restent à leur emplacement.'):ui('Une copie de la vidéo est conservée dans ta bibliothèque locale.')}</p>
+ <input type="search" id="search" aria-label="${ui("Rechercher une vidéo")}" placeholder="${ui("Rechercher une charge, une date, une variante…")}" autocomplete="off">
  <div id="filter" class="line" data-slot="${slot}"></div>
- <div class="list" id="list"></div></div>`);filterVideos(slot);
+ <div class="line" id="varFilters"></div><div class="list" id="list"></div></div>`);filterVideos(slot);
 }
 const needsSensor=m=>m.sensors.length>1&&!m.paired;
 function filterVideos(slot){
  const matchLift=m=>!liftFilter||(liftFilter==='ready'?m.suggested||m.analysed:m.lift===liftFilter);
- const remaining=all.filter(m=>matchLift(m)&&needsSensor(m)).length;
- $('#filter').innerHTML=seg([['','Tous'],['squat','Squat'],['bench','Bench'],['deadlift','Deadlift'],['ready','Tracés']].map(([k,l])=>btn('filter',l,`data-lift="${k}" data-slot="${slot}"`,k===liftFilter?'on':'')).join(''))+
-  (remaining||pendingSensor?btn('pendingSensor','RepOne à choisir · '+remaining,`aria-pressed="${pendingSensor}" data-slot="${slot}"`,pendingSensor?'on':'quiet'):'');
+ const labels=new Map(all.filter(matchLift).map(m=>[variant(m),variantLabel(m)]));
+ if(!labels.has(varFilter))varFilter='';
+ const accepts=m=>matchLift(m)&&(!contextFilter||(m.occasion||'unknown')===contextFilter)&&(!varFilter||variant(m)===varFilter);
+ const remaining=all.filter(m=>accepts(m)&&needsSensor(m)).length;
+ $('#varFilters').innerHTML=`<select aria-label="${lang('Variante','Variation')}" id="varFilter">${opt('',lang('Toutes les variantes','All variations'),!varFilter)}${[...labels].sort().map(([v,n])=>opt(v,n,v===varFilter)).join('')}</select>
+ <select id="contextFilter" aria-label="${lang('Contexte','Context')}">${opt('',lang('Tous les contextes','All contexts'),!contextFilter)}${['training','meet','unknown'].map(c=>opt(c,occasion({occasion:c}),c===contextFilter)).join('')}</select><small>${all.filter(m=>accepts(m)&&(!pendingSensor||needsSensor(m))).length} / ${all.length}</small>`;
+ $('#filter').innerHTML=seg([['',ui('Tous')],['squat','Squat'],['bench','Bench'],['deadlift','Deadlift'],['ready',ui('Tracés')]].map(([k,l])=>btn('filter',l,`data-lift="${k}" data-slot="${slot}"`,k===liftFilter?'on':'')).join(''))+
+  (remaining||pendingSensor?btn('pendingSensor',`${ui("RepOne à choisir ·")} `+remaining,`aria-pressed="${pendingSensor}" data-slot="${slot}"`,pendingSensor?'on':'quiet'):'');
  const opts=slot!=='A'?comparisonSuggestions(all,A.meta):[];
  const ids=opts.map(m=>m.id), order=slot!=='A'?[A.meta,...opts,...all.filter(m=>!ids.includes(m.id)&&m.id!==A.meta.id)]:all;
- const rows=order.filter(m=>matchLift(m)&&(!pendingSensor||needsSensor(m))&&
- videoFilter.toLowerCase().split(' ').every(t=>[m.week,m.file,weight(m),m.exercise,dated(m),names[m.lift]].join(' ').toLowerCase().includes(t)));
+ const rows=order.filter(m=>accepts(m)&&(!pendingSensor||needsSensor(m))&&
+ videoFilter.toLowerCase().split(' ').every(t=>[m.week,m.file,weight(m),m.exercise,variantLabel(m),occasion(m),dated(m),names[m.lift]].join(' ').toLowerCase().includes(t)));
  $('#list').innerHTML=rows.map(m=>{
-  const flag=slot!=='A'&&m.id===A.meta.id?'Même série':ids.includes(m.id)?'Comparable':m.suggested||m.analysed?'Tracé':m.ready?'Prête':'';
-  return btn('open',`<span><strong>${esc(liftLabel(m))} · ${esc(setLabel(m))}</strong><small>${esc(dated(m))}${m.rpe?' · RPE '+esc(m.rpe):''}${m.week?' · '+esc(m.week):''}${needsSensor(m)?' · '+m.sensors.length+' choix RepOne':m.sensors.length>1?' · RepOne associé':''}</small></span><span class="${flag?'lime':''}">${flag} ›</span>`,`data-id="${m.id}" data-slot="${slot}" title="${esc(m.file)}"`,'row');
- }).join('')||'<p>Aucune vidéo pour cette recherche.</p>';
+  const flag=slot!=='A'&&m.id===A.meta.id?ui('Même série'):ids.includes(m.id)?ui('Comparable'):m.suggested||m.analysed?ui('Tracé'):m.ready?ui('Prête'):'';
+  return btn('open',`<span><strong>${esc(liftLabel(m))} · ${esc(setLabel(m))}</strong><small>${esc(dated(m))}${m.occasion?' · '+occasion(m):''}${m.rpe?' · RPE '+esc(m.rpe):''}${m.week?' · '+esc(m.week):''}${needsSensor(m)?' · '+m.sensors.length+` ${ui("choix RepOne")}`:m.sensors.length>1?` ${ui("· RepOne associé")}`:''}</small></span><span class="${flag?'lime':''}">${flag} ›</span>`,`data-id="${m.id}" data-slot="${slot}" title="${esc(m.file)}"`,'row');
+ }).join('')||`<p>${ui("Aucune vidéo pour cette recherche.")}</p>`;
 }
 function openBook(){
- openModal('Carnet technique',`<div class="stack"><input type="search" id="bookSearch" placeholder="Rechercher un mouvement, une note ou une date" aria-label="Rechercher dans le carnet">
- <div class="list" id="bookList"></div><p>Notes privées stockées dans des fichiers Markdown sur ce PC.</p></div>`);
+ openModal(ui('Carnet technique'),`<div class="stack"><input type="search" id="bookSearch" placeholder="${ui("Rechercher un mouvement, une note ou une date")}" aria-label="${ui("Rechercher dans le carnet")}">
+ <div class="list" id="bookList"></div><p>${ui("Notes privées stockées dans des fichiers Markdown sur ce PC.")}</p></div>`);
  bookFilter='';filterBook();
 }
 function filterBook(){
  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll(',','.');
  const terms=norm(bookFilter.trim()).split(/\s+/);
  const rows=book.filter(n=>{
-  const haystack=norm([n.date,n.week,n.source,n.lift,n.kind,n.text,noteContext(n)].join(' '));
+  const haystack=norm([n.date,n.week,n.source,n.lift,n.kind,ui(n.kind),n.text,noteContext(n)].join(' '));
   return terms.every(t=>haystack.includes(t));
  });
- $('#bookList').innerHTML=rows.map(n=>noteBox(n,true)).join('')||'<p>Aucune note ici pour le moment.</p>';
+ $('#bookList').innerHTML=rows.map(n=>noteBox(n,true)).join('')||`<p>${ui("Aucune note ici pour le moment.")}</p>`;
 }
+const variantOptions=lift=>presets[lift].map(n=>opt(n,n,false)).join('');
 function changeMeta(){
  const p=chosen(),m=p.meta;
- openModal('Décrire la série '+p.id,`<div class="stack">
- <label>Mouvement<select id="lift">${Object.entries(names).map(([k,v])=>opt(k,v,k===p.state.lift)).join('')}</select></label>
- <label>Variante ou exercice<input id="exercise" maxlength="80" value="${esc(m.exercise===m.file.slice(0,m.file.lastIndexOf('.'))?'':m.exercise)}" placeholder="Ex. low bar squat"></label>
- <label>Date de la séance<input type="date" id="date" value="${esc(m.date||'')}"></label>
- <div class="line"><label>Charge<input type="number" min="0" id="load" step="any" value="${m.weight||''}"></label>
- <label>Unité<select id="unit">${opt('kg','kg',m.unit==='kg'||!m.weight)}${opt('lb','lb',m.weight&&m.unit==='lb')}</select></label>
- <label>Rép.<input type="number" min="1" max="80" id="qty" value="${m.reps||''}"></label>
+ openModal(`${ui("Décrire la série")} `+p.id,`<div class="stack">
+ <label>${ui("Mouvement")}<select id="lift">${Object.entries(names).map(([k,v])=>opt(k,v,k===p.state.lift)).join('')}</select></label>
+ <div class="line"><label>${lang('Variante du profil','Profile variation')}<input list="variants" maxlength="80" id="variant" value="${esc(m.variant||'')}" placeholder="${esc(variantLabel(m))}"><datalist id="variants">${variantOptions(p.state.lift)}</datalist></label>
+ <label>${lang('Contexte','Context')}<select id="occasion">${['','training','meet'].map(c=>opt(c,occasion({occasion:c}),c===(m.occasion||''))).join('')}</select></label></div>
+ <p>${lang('Choisis une variante ou écris la tienne. Un champ vide conserve le nom de l’exercice pour les courbes.','Choose a variation or type your own. Leave blank to use the exercise name for charts.')}</p>
+ <label>${lang('Nom de l’exercice pour RepOne','Exercise name for RepOne')}<input id="exercise"  maxlength="80" value="${esc(m.exercise===m.file.slice(0,m.file.lastIndexOf('.'))?'':m.exercise)}" placeholder="${ui("Ex. low bar squat")}"></label>
+ <label>${ui("Date de la séance")}<input type="date" id="date" value="${esc(m.date||'')}"></label>
+ <div class="line"><label>${ui("Charge")}<input type="number" min="0" id="load" step="any" value="${m.weight||''}"></label>
+ <label>${ui("Unité")}<select id="unit">${opt('kg','kg',m.unit==='kg'||!m.weight)}${opt('lb','lb',m.weight&&m.unit==='lb')}</select></label>
+ <label>${ui("Rép.")}<input type="number" min="1" max="80" id="qty" value="${m.reps||''}"></label>
  <label>RPE<input type="number" min="0" max="10" id="effort" step=".5" value="${m.rpe||''}"></label></div>
- <p>Ces indications restent dans l’atelier. Elles ne renomment pas l’original. Une modification des critères d’association peut dissocier RepOne.</p>
- ${btn('saveMeta','Enregistrer','','primary')}</div>`);
+ <p>${ui("Ces indications restent dans l’atelier. Elles ne renomment pas l’original. Une modification des critères d’association peut dissocier RepOne.")}</p>
+ ${btn('saveMeta',ui('Enregistrer'),'','primary')}</div>`);
 }
-const toolNames={angle:'Angle · 3 points',trunk:'Tronc / verticale',line:'Segment',vertical:'Verticale',horizontal:'Horizontale',depth:'Profondeur squat',elbow:'Coude au bench',shoulder:'Épaule au deadlift'};
+const toolNames=labelsFor({angle:'Angle · 3 points',trunk:'Tronc / verticale',line:'Segment',vertical:'Verticale',horizontal:'Horizontale',depth:'Profondeur squat',elbow:'Coude au bench',shoulder:'Épaule au deadlift'});
 function drawModal(){
- openModal('Tracer sur l’image '+focus,`<div class="stack">${slotControl()}<div class="choice">${Object.entries(toolNames).map(([type,label])=>btn('tool',label,`data-type="${type}"`)).join('')}</div>
- <p>Utilise le zoom pour placer chaque point. Les tracés restent sur l’image choisie et se retrouvent dans Repères.</p>${btn('calibrate','Calibrer une distance')}</div>`);
+ openModal(`${ui("Tracer sur l’image")} `+focus,`<div class="stack">${slotControl()}<div class="choice">${Object.entries(toolNames).map(([type,label])=>btn('tool',label,`data-type="${type}"`)).join('')}</div>
+ <p>${ui("Utilise le zoom pour placer chaque point. Les tracés restent sur l’image choisie et se retrouvent dans Repères.")}</p>${btn('calibrate',ui('Calibrer une distance'))}</div>`);
 }
 let circles=[],circleIndex=0;
 async function detectPlate(){
  const p=chosen();pause();close();
  circles=await api('plates/'+p.meta.id,{frame:p.f});circleIndex=0;
- if(!circles.length){trackModal();return message('Aucun contour complet trouvé. Choisis un point à la main ou change d’image.')}
- openModal('Vérifier le disque · '+p.id,`<div class="stack">
+ if(!circles.length){trackModal();return message(ui('Aucun contour complet trouvé. Choisis un point à la main ou change d’image.'))}
+ openModal(`${ui("Vérifier le disque ·")} `+p.id,`<div class="stack">
   <canvas id="circlePreview" width="${p.info.w}" height="${p.info.h}" style="width:100%;height:35vh;object-fit:contain;background:#090b0d"></canvas>
-  <div class="line">${circles.map((v,i)=>btn('candidate','Cercle '+(i+1),`data-i="${i}"`)).join('')}</div>
-  <p>Vérifie le contour extérieur et le centre. Si le cercle est déformé par la perspective ou décalé, utilise le placement manuel.</p>
-  <label>Diamètre réel du disque en mm<input type="number" min="10" max="5000" id="diameter" value="450"></label>
-  ${btn('acceptCircle','Confirmer le diamètre et suivre le centre','','primary')}
-  <div class="line">${btn('onlyCircle','Suivre sans étalonner')}${btn('track','Placer à la main')}</div>
-  ${p.state.points.length?'<p>Le suivi sera recalculé avec le nouveau point. Les repères corrigés seront conservés.</p>':''}</div>`);
+  <div class="line">${circles.map((v,i)=>btn('candidate',`${ui("Cercle")} `+(i+1),`data-i="${i}"`)).join('')}</div>
+  <p>${ui("Vérifie le contour extérieur et le centre. Si le cercle est déformé par la perspective ou décalé, utilise le placement manuel.")}</p>
+  <label>${ui("Diamètre réel du disque en mm")}<input type="number" min="10" max="5000" id="diameter" value="450"></label>
+  ${btn('acceptCircle',ui('Confirmer le diamètre et suivre le centre'),'','primary')}
+  <div class="line">${btn('onlyCircle',ui('Suivre sans étalonner'))}${btn('track',ui('Placer à la main'))}</div>
+  ${p.state.points.length?`<p>${ui("Le suivi sera recalculé avec le nouveau point. Les repères corrigés seront conservés.")}</p>`:''}</div>`);
  previewCircle();
 }
 function previewCircle(){
@@ -995,70 +1017,65 @@ function previewCircle(){
 }
 async function useCircle(withScale){
  const {x,y,radius}=circles[circleIndex],p=chosen(),r=p.canvas.getBoundingClientRect(),mm=+$('#diameter').value;
- if(withScale&&(mm<10||mm>5000))return message('Vérifie le diamètre.',true);
+ if(withScale&&(mm<10||mm>5000))return message(ui('Vérifie le diamètre.'),true);
  const calibration=withScale?{pts:[[x,y-radius],[x,y+radius]],mm,frame:p.f}:null;
  begin('track',p.id,{radius:clamp(Math.round(radius*.29),15,46),reset:true,calibration});
  await tap({clientX:r.x+x*r.width/p.info.w,clientY:r.y+y*r.height/p.info.h},p);
 }
 function trackModal(){
  const p=chosen();
- openModal('Suivre la barre · '+p.id,`<div class="stack">
- <p>Arrête la vidéo sur une image nette. Clique ensuite au centre du bout du manchon ou du moyeu du disque le plus proche. Choisis un détail contrasté qui reste dans le cadre.</p>
- ${btn('circle',icon('zoom')+' Détecter le disque sur cette image')}
- <label>Taille du détail<select id="radius"><option value="21">Manchon · moyen</option><option value="15">Petit détail</option><option value="35">Moyeu du disque</option><option value="50">Grand détail</option></select></label>
- ${p.state.anchors.length?`<p>Pour corriger une dérive, place le même point physique sur une autre image. Les ${p.state.anchors.length} repères existants seront conservés.</p>${btn('anchor','Ajouter ou corriger un point','','primary')}`:''}
- ${btn('anchor',p.state.anchors.length?'Repartir avec un autre point':'Placer le point','data-reset="1"',p.state.anchors.length?'':'primary')}
- <p>Le tracé s’arrête en cas de perte prolongée. Vérifie les portions avant et après une correction. Les phases déjà corrigées manuellement sont conservées.</p></div>`);
+ openModal(`${ui("Suivre la barre ·")} `+p.id,`<div class="stack">
+ <p>${ui("Arrête la vidéo sur une image nette. Clique ensuite au centre du bout du manchon ou du moyeu du disque le plus proche. Choisis un détail contrasté qui reste dans le cadre.")}</p>
+ ${btn('circle',icon('zoom')+` ${ui("Détecter le disque sur cette image")}`)}
+ <label>${ui("Taille du détail")}<select id="radius"><option value="21">${ui("Manchon · moyen")}</option><option value="15">${ui("Petit détail")}</option><option value="35">${ui("Moyeu du disque")}</option><option value="50">${ui("Grand détail")}</option></select></label>
+ ${p.state.anchors.length?`<p>${ui("Pour corriger une dérive, place le même point physique sur une autre image. Les")} ${p.state.anchors.length} ${ui("repères existants seront conservés.")}</p>${btn('anchor',ui('Ajouter ou corriger un point'),'','primary')}`:''}
+ ${btn('anchor',p.state.anchors.length?ui('Repartir avec un autre point'):ui('Placer le point'),'data-reset="1"',p.state.anchors.length?'':'primary')}
+ <p>${ui("Le tracé s’arrête en cas de perte prolongée. Vérifie les portions avant et après une correction. Les phases déjà corrigées manuellement sont conservées.")}</p></div>`);
 }
 function calibration(){
  const s=chosen().state;
- openModal('Étalonner la vidéo '+focus,`<div class="stack">
- <p>Utilise un objet de longueur connue dans le plan du point suivi, caméra fixe et de niveau. Pour un disque, vérifie le diamètre réel, puis clique sur ses bords haut et bas.</p>
- <label>Longueur en millimètres<input id="mm" type="number" min="10" max="5000" value="${s.scale?.mm??450}"></label>
- <p>La perspective, le déplacement du téléphone et un montage au ralenti faussent la vitesse. Le bout du manchon peut être plus proche de la caméra que le disque.</p>
- ${btn('scale','Placer les deux extrémités','','primary')}
- ${s.scale?btn('unscale','Retirer l’échelle et revenir aux pixels'):''}</div>`);
+ openModal(`${ui("Étalonner la vidéo")} `+focus,`<div class="stack">
+ <p>${ui("Utilise un objet de longueur connue dans le plan du point suivi, caméra fixe et de niveau. Pour un disque, vérifie le diamètre réel, puis clique sur ses bords haut et bas.")}</p>
+ <label>${ui("Longueur en millimètres")}<input id="mm" type="number" min="10" max="5000" value="${s.scale?.mm??450}"></label>
+ <p>${ui("La perspective, le déplacement du téléphone et un montage au ralenti faussent la vitesse. Le bout du manchon peut être plus proche de la caméra que le disque.")}</p>
+ ${btn('scale',ui('Placer les deux extrémités'),'','primary')}
+ ${s.scale?btn('unscale',ui('Retirer l’échelle et revenir aux pixels')):''}</div>`);
 }
 function syncModal(){
- openModal('Alignement des vidéos',`<div class="stack"><p>Choisis le même instant du geste. La durée de chaque montée reste visible.</p>
- <div class="choice">${Object.entries({...labels,peak:'Pic de vitesse'}).map(([key,label])=>btn('align',label,`data-key="${key}"`,key===sync?'on':'')).join('')}</div>
- <p>La vidéo A reste fixe pendant un ajustement manuel.</p>
- ${screens().slice(1).map(p=>`<div class="cell stack"><strong id="shift${p.id}">Décalage de ${p.id} · ${fmt(offset(p),3)} s</strong>
- <div class="line">${[-10,-1,1,10].map(i=>btn('shift',(i>0?'+':'')+i+' img',`data-slot="${p.id}" data-i="${i}"`)).join('')}</div></div>`).join('')}
- ${btn('close','Terminé','','primary')}</div>`);
+ openModal(ui('Alignement des vidéos'),`<div class="stack"><p>${ui("Choisis le même instant du geste. La durée de chaque montée reste visible.")}</p>
+ <div class="choice">${Object.entries({...labels,peak:ui('Pic de vitesse')}).map(([key,label])=>btn('align',label,`data-key="${key}"`,key===sync?'on':'')).join('')}</div>
+ <p>${ui("La vidéo A reste fixe pendant un ajustement manuel.")}</p>
+ ${screens().slice(1).map(p=>`<div class="cell stack"><strong id="shift${p.id}">${ui("Décalage de")} ${p.id} · ${fmt(offset(p),3)} s</strong>
+ <div class="line">${[-10,-1,1,10].map(i=>btn('shift',(i>0?'+':'')+i+` ${ui("img")}`,`data-slot="${p.id}" data-i="${i}"`)).join('')}</div></div>`).join('')}
+ ${btn('close',ui('Terminé'),'','primary')}</div>`);
 }
 function help(){
- openModal('Prise en main · 2.1.0',`<div class="stack">
- ${group('1 · Ouvrir une série','<p>Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.</p>')}
- ${group('2 · Suivre puis contrôler','<p>La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.</p>')}
- ${group('3 · Vérifier les vitesses','<p>Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.</p>')}
- ${group('4 · Comparer et annoter','<p>Comparer ouvre B, puis + Vue C permet d’aligner trois séries ou trois répétitions. Pour le coach, sélectionne deux passages dans Exporter. Aligne-les avec le bouton de liaison. La grille IPF mémorise tes observations. Notes rattache un commentaire à l’image de A.</p>')}
- ${group('Passages · Revoir la montée à hauteur égale','<p>Ouvre Passages sur une série avec deux montées suivies. Clique sur un quart de la montée et déplace le curseur de hauteur. Durée compare les temps. Part du temps distingue un changement de rythme local d’une montée globalement plus lente. Garde une note à l’image choisie ou exporte une fiche PNG sans vidéo ni nom.</p>')}
- ${group('5 · Valider la précision','<p>Validation masque les vitesses des futures séances. Dans Mesures, vérifie la charge, les montées et la calibration. Fige ta prévision. Choisis ensuite la série RepOne par son numéro. Le bilan distingue la prévision et les calculs qui utilisent les autres répétitions de la série. L’import CSV et les sauvegardes privées se trouvent dans Validation.</p>')}
- ${group('Commandes','<p><kbd>Espace</kbd> Lecture · <kbd>←</kbd> <kbd>→</kbd> Une image · <kbd>Maj</kbd> + flèche Dix images · <kbd>B</kbd> Boucle · <kbd>N</kbd> Note · <kbd>Échap</kbd> Annuler le tracé</p><p>Double-clic pour zoomer. Maj + molette pour ajuster. Clique sur la courbe pour revoir un instant.</p>')}
- <div class="group">
- <strong>Licence et gratuité</strong>
- <p>© 2026 pierremarcgervais-gif · GPL-3.0-only · Sans garantie dans les limites prévues par la loi. Tu peux modifier et redistribuer ce logiciel selon la GPL. Les versions officielles resteront gratuites, avec leur code source.</p>
- <p><a href="/license" target="_blank" rel="noopener">Licence complète</a> · <a href="/engagement" target="_blank" rel="noopener">Engagement de gratuité</a> · <a href="/tiers" target="_blank" rel="noopener">Composants tiers</a> · <a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v2.1.0" target="_blank" rel="noopener noreferrer">Sources sur GitHub</a></p>
- </div>
- <p>Le suivi 2D et la posture sont des estimations. Une vue masquée ne permet pas de valider une répétition. Aucune donnée n’est publiée par l’atelier.</p></div>`);
+ openModal(ui('Prise en main · 3.0'),`<div class="stack">
+ ${group(ui('1 · Ouvrir une série'),`<p>${ui("Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.")}</p>`)}
+ ${group(ui('2 · Suivre puis contrôler'),`<p>${ui("La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.")}</p>`)}
+ ${group(ui('3 · Vérifier les vitesses'),`<p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}
+ ${group(ui('4 · Comparer et annoter'),`<p>${ui("Comparer ouvre B, puis + Vue C permet d’aligner trois séries ou trois répétitions. Pour le coach, sélectionne deux passages dans Exporter. Aligne-les avec le bouton de liaison. La grille IPF mémorise tes observations. Notes rattache un commentaire à l’image de A.")}</p>`)}
+ ${group(ui('Passages · Revoir la montée à hauteur égale'),`<p>${ui("Ouvre Passages sur une série avec deux montées suivies. Clique sur un quart de la montée et déplace le curseur de hauteur. Durée compare les temps. Part du temps distingue un changement de rythme local d’une montée globalement plus lente. Garde une note à l’image choisie ou exporte une fiche PNG sans vidéo ni nom.")}</p>`)}
+ ${group(ui('5 · Valider la précision'),`<p>${ui("Validation masque les vitesses des futures séances. Dans Mesures, vérifie la charge, les montées et la calibration. Fige ta prévision. Choisis ensuite la série RepOne par son numéro. Le bilan distingue la prévision et les calculs qui utilisent les autres répétitions de la série. L’import CSV et les sauvegardes privées se trouvent dans Validation.")}</p>`)}
+ ${group(ui('Commandes'),`<p><kbd>${ui("Espace")}</kbd> ${ui("Lecture ·")} <kbd>←</kbd> <kbd>→</kbd> ${ui("Une image ·")} <kbd>${ui("Maj")}</kbd> ${ui("+ flèche Dix images ·")} <kbd>B</kbd> ${ui("Boucle ·")} <kbd>N</kbd> Note · <kbd>${ui("Échap")}</kbd> ${ui("Annuler le tracé")}</p><p>${ui("Double-clic pour zoomer. Maj + molette pour ajuster. Clique sur la courbe pour revoir un instant.")}</p>`)}
+ <p>${ui("Le suivi 2D et la posture sont des estimations. Une vue masquée ne permet pas de valider une répétition. Aucune donnée n’est publiée par l’atelier.")}</p></div>`);
 }
 async function detect(){
- if(!canPose)throw Error('Modèle local manquant. Relance l’installation.');
+ if(!canPose)throw Error(ui('Modèle local manquant. Relance l’installation.'));
  const p=chosen(),r=rep(p),{info}=p,pts=info.pts,id=++requestId;
- pause();close();progress('Estimation de la posture',0);
+ pause();close();progress(ui('Estimation de la posture'),0);
  let detector,v;
  try{
   const {FilesetResolver,PoseLandmarker}=await import('/vision/vision_bundle.mjs');
   const engine=await FilesetResolver.forVisionTasks('/vision');
   detector=await PoseLandmarker.createFromOptions(engine,{baseOptions:{modelAssetPath:'/vision/pose.task',delegate:'CPU'},runningMode:'VIDEO',minPoseDetectionConfidence:.45});
   v=document.createElement('video');v.muted=true;v.preload='auto';
-  await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=()=>reject(Error('Lecture impossible.'));v.src=p.video.src});
+  await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=()=>reject(Error(ui('Lecture impossible.')));v.src=p.video.src});
   const first=r?frameAt(pts,pts[r.start]-.3):frameAt(pts,sec(p)-2),last=r?frameAt(pts,pts[r.top]+.5):frameAt(pts,sec(p)+2);
   const step=Math.max(1,Math.round(info.fps/15)),rows={};
   for(let i=first;i<=last;i+=step){
    if(id!==requestId)return;
-   await new Promise((resolve,reject)=>{v.onseeked=resolve;v.onerror=()=>reject(Error('Image inaccessible.'));v.currentTime=seekTime(pts,i)});
+   await new Promise((resolve,reject)=>{v.onseeked=resolve;v.onerror=()=>reject(Error(ui('Image inaccessible.')));v.currentTime=seekTime(pts,i)});
    const row=detector.detectForVideo(v,pts[i]*1000).landmarks[0];
    if(row){
     const mapped=[11,13,15,23,25,27,31,12,14,16,24,26,28,32].map(j=>{
@@ -1067,11 +1084,11 @@ async function detect(){
     });
     if(mapped.some(Boolean))rows[i]=mapped;
    }
-   progress('Estimation locale de la posture',Math.round(100*(i-first)/Math.max(1,last-first)));
+   progress(ui('Estimation locale de la posture'),Math.round(100*(i-first)/Math.max(1,last-first)));
   }
-  if(!Object.keys(rows).length)throw Error('Aucune articulation fiable. Utilise les repères manuels.');
+  if(!Object.keys(rows).length)throw Error(ui('Aucune articulation fiable. Utilise les repères manuels.'));
   if(id!==requestId)return;
-  const data=await job('pose/'+p.meta.id,{first,last,step,rows,sha:info.sha},'Conservation des repères');
+  const data=await job('pose/'+p.meta.id,{first,last,step,rows,sha:info.sha},ui('Conservation des repères'));
   for(const v of screens())if(v.meta.id===p.meta.id)v.pose=data;
   pose=true;switchTab('markers');drawAll();
  }finally{
@@ -1085,28 +1102,30 @@ function coachOptions(){
  const ready=screens().filter(p=>rep(p)&&kept(rep(p)));
  const choices=ready.flatMap((a,i)=>ready.slice(i+1).filter(b=>a.info.sha!==b.info.sha||a.index!==b.index).map(b=>
   opt(a.id+b.id,[a,b].map(v=>v.id+' · '+weight(v.meta)+' · R'+(v.index+1)).join('  /  '))));
- if(!choices.length)return '<p>Pour préparer deux extraits pour le coach, compare deux répétitions distinctes et complètes.</p>';
- return group('Sélection privée pour le coach',`<select id="coachViews" aria-label="Extraits à joindre">${choices.join('')}</select>
- <textarea id="coachQuestion" aria-label="Question au coach" maxlength="1000" placeholder="Quelle question veux-tu poser sur ces deux passages ?"></textarea>
- <p>Deux MP4 silencieux sans tracés et ta question avec la date, le mouvement, la charge, le RPE et la moyenne RepOne disponibles. Les visages restent visibles. Le carnet reste privé.</p>
- ${btn('coach','Créer le ZIP local')}<p>Vérifie le ZIP avant de le partager. Aucun envoi automatique.</p>`);
+ if(!choices.length)return `<p>${ui("Pour préparer deux extraits pour le coach, compare deux répétitions distinctes et complètes.")}</p>`;
+ return group(ui('Sélection privée pour le coach'),`<select id="coachViews" aria-label="${ui("Extraits à joindre")}">${choices.join('')}</select>
+ <textarea id="coachQuestion" aria-label="${ui("Question au coach")}" maxlength="1000" placeholder="${ui("Quelle question veux-tu poser sur ces deux passages ?")}"></textarea>
+ <p>${ui("Deux MP4 silencieux sans tracés et ta question avec la date, le mouvement, la charge, le RPE et la moyenne RepOne disponibles. Les visages restent visibles. Le carnet reste privé.")}</p>
+ ${btn('coach',ui('Créer le ZIP local'))}<p>${ui("Vérifie le ZIP avant de le partager. Aucun envoi automatique.")}</p>`);
 }
 async function exportCoach(){
  const question=$('#coachQuestion').value.trim();
- if(!question)return message('Écris la question à joindre aux deux passages.');
+ if(!question)return message(ui('Écris la question à joindre aux deux passages.'));
  const pair=[...$('#coachViews').value].map(pane);
  const views=pair.map(v=>({id:v.meta.id,rev:v.state.rev,index:v.index}));
- const result=await job('coach/'+pair[0].meta.id,{sha:pair[0].info.sha,question,views},'Création des deux extraits');
+ const result=await job('coach/'+pair[0].meta.id,{sha:pair[0].info.sha,question,views},ui('Création des deux extraits'));
  const a=document.createElement('a');a.href='/exports/'+result.file;a.download=result.file;a.click();
- message('ZIP prêt · deux extraits et une question. Aucun envoi.');
+ message(ui('ZIP prêt · deux extraits et une question. Aucun envoi.'));
 }
 function exportDialog(){
- openModal('Exporter la revue',`<div class="stack">
- <p>Choisis le passage à l’écran avant l’export. Les fichiers sont créés sur ce PC.</p>
- ${btn('movie','Vidéo MP4 · '+(B?'comparaison':'une vue')+' · '+(single?'répétition':'série'),'','primary')}
- <p>Vidéo silencieuse à la vitesse choisie, cadrage complet, sans notes ni métadonnées de localisation. Les personnes et le décor restent visibles.</p>
- <div class="choice">${btn('png','Image avec tracés')}${btn('csv','Mesures CSV')}${btn('md','Fiche Markdown · A')}</div>
- <p>La fiche inclut tes notes et observations. Vérifie le contenu avant de le partager.</p>${coachOptions()}</div>`);
+ openModal(ui('Exporter la revue'),`<div class="stack">
+ <p>${ui("Choisis le passage à l’écran avant l’export. Les fichiers sont créés sur ce PC.")}</p>
+ <label>${lang('Format du MP4 · image entière','MP4 layout · full frame')}
+ <select id="exportFormat">${[['native',lang('Cadrage original','Original frame')],['reel','9∶16 · Reels / Shorts · 1080 × 1920'],['portrait','4∶5 · 1080 × 1350'],['square','1∶1 · 1080 × 1080'],['wide','16∶9 · 1920 × 1080'],['compact',lang('Copie légère · 720 px max.','Small copy · up to 720 px')]].map(([k,v])=>opt(k,v,k==='native')).join('')}</select></label>
+ ${btn('movie',`${ui("Vidéo MP4 ·")} `+(B?lang('comparaison','comparison'):ui('une vue'))+' · '+(single?ui('répétition'):ui('série')),'','primary')}
+ <p>${ui("Vidéo silencieuse à la vitesse choisie, cadrage complet, sans notes ni métadonnées de localisation. Les personnes et le décor restent visibles.")}</p>
+ <div class="choice">${btn('png',ui('Image avec tracés'))}${btn('csv',ui('Mesures CSV'))}${btn('md',ui('Fiche Markdown · A'))}</div>
+ <p>${ui("La fiche inclut tes notes et observations. Vérifie le contenu avant de le partager.")}</p>${coachOptions()}</div>`);
 }
 function download(blob,name){
  const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
@@ -1126,7 +1145,7 @@ function exportNow(action){
   out.toBlob(blob=>download(blob,name+'.png'));return;
  }
  if(action==='csv'){
-  const rows=[['Vue','Date','Mouvement','Charge','Unité','Rép.','Statut','Départ s','Bas s','Montée s','Fin s','Durée montée s','Moy. vidéo px/s','Moy. vidéo m/s','Pic vidéo m/s','Course mm','Écart horizontal mm','RepOne série','RepOne moy. m/s','RepOne pic m/s','RepOne course mm','RepOne durée s','Estimation vidéo avec échelle RepOne des autres répétitions m/s','Autres répétitions utilisées','Moyenne estimée '+release+' m/s','Écart estimation moins RepOne m/s','Décalage de durée s','Références de durée','Pic à l’échelle de la série m/s','Pic estimé '+release+' m/s','Références de pic','Profil autres dates m/s','Nombre de dates du profil','Course supposée du profil mm','Décalage du profil s','Export RepOne','Sensibilité ±1 image min m/s','Sensibilité ±1 image max m/s','Moyenne 1.2 m/s','Pic 1.2 m/s','Intervalle central s','Durée ajoutée à l’intervalle s','Diagnostic avec durée RepOne - départ hypothétique s','Diagnostic - course au sommet mm','Diagnostic - moyenne non indépendante m/s','Début intervalle %','Moyenne 1.3 m/s','Pic 1.3 m/s','Instant du pic pondéré s']];
+  const rows=[[ui('Vue'),'Date',ui('Mouvement'),ui('Charge'),ui('Unité'),ui('Rép.'),ui('Statut'),ui('Départ s'),ui('Bas s'),ui('Montée s'),ui('Fin s'),ui('Durée montée s'),ui('Moy. vidéo px/s'),ui('Moy. vidéo m/s'),ui('Pic vidéo m/s'),ui('Course mm'),ui('Écart horizontal mm'),ui('RepOne série'),ui('RepOne moy. m/s'),ui('RepOne pic m/s'),ui('RepOne course mm'),ui('RepOne durée s'),ui('Estimation vidéo avec échelle RepOne des autres répétitions m/s'),ui('Autres répétitions utilisées'),`${ui("Moyenne estimée")} `+release+' m/s',ui('Écart estimation moins RepOne m/s'),ui('Décalage de durée s'),ui('Références de durée'),ui('Pic à l’échelle de la série m/s'),`${ui("Pic estimé")} `+release+' m/s',ui('Références de pic'),ui('Profil autres dates m/s'),ui('Nombre de dates du profil'),ui('Course supposée du profil mm'),ui('Décalage du profil s'),ui('Export RepOne'),ui('Sensibilité ±1 image min m/s'),ui('Sensibilité ±1 image max m/s'),ui('Moyenne 1.2 m/s'),ui('Pic 1.2 m/s'),ui('Intervalle central s'),ui('Durée ajoutée à l’intervalle s'),ui('Diagnostic avec durée RepOne - départ hypothétique s'),ui('Diagnostic - course au sommet mm'),ui('Diagnostic - moyenne non indépendante m/s'),ui('Début intervalle %'),ui('Moyenne 1.3 m/s'),ui('Pic 1.3 m/s'),ui('Instant du pic pondéré s')]];
   for(const p of screens())p.state.segments.forEach((r,i)=>{
    const x=summary(p.state,p.info,r),v=sensorRep(p.state,p.meta,r);
    const estimate=velocityEstimate(p.state,p.info,p.meta,r),profile=profileEstimate(p.state,p.info,p.meta,r);
@@ -1139,33 +1158,38 @@ function exportNow(action){
   download(new Blob(['\ufeff',raw],{type:'text/csv;charset=utf-8'}),name+'.csv');return;
  }
  const lines=['# '+names[A.state.lift]+' · '+setLabel(A.meta),'',dated(A.meta)+' · '+A.meta.file,'','Source SHA-256 `'+A.info.sha+'`','',
-  'Mesures en projection 2D. Repères provisoires et avis personnels, sans décision arbitrale.',''];
+  ui('Mesures en projection 2D. Repères provisoires et avis personnels, sans décision arbitrale.'),''];
  A.state.segments.forEach((r,i)=>{
   const m=summary(A.state,A.info,r),v=sensorRep(A.state,A.meta,r);
   lines.push('## R'+(i+1)+' · '+statuses[r.status],'',phases.map(k=>labels[k]+' '+fmt(timeOf(A,r[k]),3)+' s').join(' · '),'',
-   'Montée '+fmt(m.up,3)+' s · Moyenne vidéo '+(m.metric?fmt(m.avg*m.metric)+' m/s':fmt(m.avg,0)+' px/s')+' · RepOne '+fmt(v?.avg)+' m/s','');
+   `${ui("Montée")} `+fmt(m.up,3)+` ${ui("s · Moyenne vidéo")} `+(m.metric?fmt(m.avg*m.metric)+' m/s':fmt(m.avg,0)+' px/s')+' · RepOne '+fmt(v?.avg)+' m/s','');
   const approx=velocityEstimate(A.state,A.info,A.meta,r),profile=profileEstimate(A.state,A.info,A.meta,r);
-  if(approx)lines.push('Estimation '+release+' selon '+approx.n+' autres montées · '+fmt(approx.avg,3)+' m/s · Avec la seule échelle de la série '+fmt(approx.rawAvg,3)+' m/s · Décalage '+fmt(approx.shift,3)+' s · Pic estimé '+fmt(approx.peak,3)+' m/s · Pic RepOne '+fmt(v?.peak)+' m/s','');
+  if(approx)lines.push(`${ui("Estimation")} `+release+` ${ui("selon")} `+approx.n+` ${ui("autres montées ·")} `+fmt(approx.avg,3)+` ${ui("m/s · Avec la seule échelle de la série")} `+fmt(approx.rawAvg,3)+` ${ui("m/s · Décalage")} `+fmt(approx.shift,3)+` ${ui("s · Pic estimé")} `+fmt(approx.peak,3)+` ${ui("m/s · Pic RepOne")} `+fmt(v?.peak)+' m/s','');
   const d=intervalCheck(A.state,A.info,A.meta,r,approx);
-  if(d)lines.push('Hypothèse avec la durée RepOne et une fin au sommet · Départ à '+fmt(d.ts,3)+' s · '+fmt(d.height*1000,0)+' mm · '+fmt(d.avg,3)+' m/s. Ce contrôle dépend du capteur et reste exclu de l’estimation.','');
-  if(profile)lines.push('Profil personnel hors séance · '+fmt(profile.avg,3)+' m/s · '+profile.days+' autres dates · Course '+(profile.measured?'mesurée':'supposée')+' de '+fmt(profile.distance*1000,0)+' mm · Décalage '+fmt(profile.shift,3)+' s','');
+  if(d)lines.push(`${ui("Hypothèse avec la durée RepOne et une fin au sommet · Départ à")} `+fmt(d.ts,3)+' s · '+fmt(d.height*1000,0)+' mm · '+fmt(d.avg,3)+` ${ui("m/s. Ce contrôle dépend du capteur et reste exclu de l’estimation.")}`,'');
+  if(profile)lines.push(`${ui("Profil personnel hors séance ·")} `+fmt(profile.avg,3)+' m/s · '+profile.days+` ${ui("autres dates · Course")} `+(profile.measured?ui('mesurée'):ui('supposée'))+` ${ui("de")} `+fmt(profile.distance*1000,0)+` ${ui("mm · Décalage")} `+fmt(profile.shift,3)+' s','');
   for(const [key,label] of Object.entries(events[A.state.lift]||{}))if(r.events?.[key]!=null)lines.push('- '+label+' · '+fmt(timeOf(A,r.events[key]),3)+' s');
-  criteria[A.state.lift].forEach(([,label],j)=>{const vote=r.assess?.[A.state.lift+j];if(vote)lines.push('- '+label+' · '+votes[vote.value]+' · '+fmt(timeOf(A,vote.frame),3)+' s')});lines.push('');
+  if(checks(A.state.lift).length){
+   const verdict=review(A,r);
+   lines.push('IPF · '+lang('revue expérimentale, un angle','experimental, one angle')+' · '+verdict.status);
+   verdict.items.forEach(({key,title,code})=>{const vote=r.assess?.[key];if(vote)lines.push('- '+title+' · '+votes[vote.value]+(vote.value==='risk'?' · #'+code:'')+' · '+fmt(timeOf(A,vote.frame),3)+' s')});
+   verdict.evidence.forEach(e=>lines.push('- '+e.text+' · '+fmt(timeOf(A,e.frame),3)+' s'));lines.push('');
+  }
  });
  for(const mark of A.state.marks)lines.push('- '+toolNames[mark.type]+' · '+markText(mark)+' · '+fmt(timeOf(A,mark.frame),3)+' s');
  lines.push('','## Notes','');
- for(const n of ownNotes(A))lines.push('### '+n.kind+' · '+fmt(n.time,3)+' s','',...n.text.split('\n').map(l=>'> '+l.replaceAll('<','&lt;').replaceAll('[','&#91;')),'');
- lines.push('[Règlement IPF]('+rulebook+')');
+ for(const n of ownNotes(A))lines.push('### '+ui(n.kind)+' · '+fmt(n.time,3)+' s','',...n.text.split('\n').map(l=>'> '+l.replaceAll('<','&lt;').replaceAll('[','&#91;')),'');
+ lines.push(ui('[Règlement IPF](')+rulebook+')');
  download(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}),name+'.md');
 }
 async function saveNote(){
- if(!draft.trim())return message('Écris une note avant de l’enregistrer.');
+ if(!draft.trim())return message(ui('Écris une note avant de l’enregistrer.'));
  const point=bound||{f:A.f};const i=A.state.segments.findIndex(r=>point.f>=r.start-3&&point.f<=r.top+4);
  if(dirty)return;dirty=true;
  try{
   const row=await api('note/'+A.meta.id,{id:point.id||crypto.randomUUID().replaceAll('-',''),frame:point.f,rev:A.state.rev,
    rep:point.rep??(i===-1?null:i+1),kind,text:draft});
-  book.unshift(row);draft='';bound=null;renderPanel();message('Note conservée dans le carnet local.');
+  book.unshift(row);draft='';bound=null;renderPanel();message(ui('Note conservée dans le carnet local.'));
  }finally{dirty=false}
 }
 const studies=trialInterface({api,esc,fmt,btn,opt,openModal,close,refresh,message,items:()=>all,
@@ -1180,7 +1204,7 @@ const studies=trialInterface({api,esc,fmt,btn,opt,openModal,close,refresh,messag
  go:async id=>{await openVideo(id,'A');switchTab('measures')},
  reload:async p=>{
   close();await refresh();
-  const data=await job('open/'+p.meta.id,{},'Lecture de la série');
+  const data=await job('open/'+p.meta.id,{},ui('Lecture de la série'));
   for(const v of screens())if(v.meta.id===p.meta.id){v.meta=data.meta;v.state=data.state}
   updateHeaders();renderPanel();drawAll();
  }
@@ -1189,22 +1213,26 @@ async function handle(actName,d){
  const p=d.slot?pane(d.slot):chosen();
  if(actName==='close')return close();
  if(adding&&['draw','track','calibrate','circle','sync','metadata','removeRep','rescan','compare','third','export','library','book','pose','detect','swap','focus'].includes(actName))cancelAdding();
- if(actName==='cancel'){requestId++;$('#busy').hidden=true;message('Retour au lecteur. Un traitement déjà lancé peut se terminer en arrière-plan.');return}
+ if(actName==='cancel'){requestId++;$('#busy').hidden=true;message(ui('Retour au lecteur. Un traitement déjà lancé peut se terminer en arrière-plan.'));return}
  if(dirty)return;
  if(actName==='validation'||actName.startsWith('study-'))return studies.action(actName,d);
  switch(actName){
- case 'help':return help();
+ case 'performance':return performanceView({api,job,openModal,close,esc,opt,btn,message,problem,refresh,all,screens:screens(),chosen:chosen()?.meta});
+ case 'help':return guidance().menu();
+ case 'tour':return guidance().tour();
+ case 'manual':return help();
+ case 'readme':case 'whatsnew':return guidance().page(actName==='whatsnew');
  case 'book':return openBook();
  case 'library':return library(d.slot||'A');
  case 'refresh':await refresh(true);return library(d.slot);
- case 'filter':liftFilter=d.lift;return filterVideos(d.slot);
+ case 'filter':varFilter='';liftFilter=d.lift;return filterVideos(d.slot);
  case 'pendingSensor':pendingSensor=!pendingSensor;return filterVideos(d.slot);
  case 'import':return $('#files').click();
  case 'demo':{
-  close();progress('Préparation du disque simulé',30);
+  close();progress(ui('Préparation du disque simulé'),30);
   try{
    const result=await api('demo',{});await refresh();await openVideo(result.id);
-   message('Simulation · Après la détection, ouvre Passages pour comparer les deux montées.');
+   message(ui('Simulation · Le disque de 450 mm effectue deux montées de 72 cm.'));
   }finally{$('#busy').hidden=true}
   return;
  }
@@ -1216,7 +1244,7 @@ async function handle(actName,d){
  }
  case 'revisit':{
   const n=book.find(t=>t.id===d.id);
-  if(!getItem(n.video))return message('Source absente. La note reste lisible dans le carnet.',true);
+  if(!getItem(n.video))return message(ui('Source absente. La note reste lisible dans le carnet.'),true);
   const slot=d.slot||'A';
   await openVideo(n.video,slot,Math.max(0,(n.rep||1)-1),slot!=='A');
   const v=pane(slot);if(v?.info.sha!==n.sha)return;
@@ -1230,8 +1258,8 @@ async function handle(actName,d){
   cancelAdding();cancelDraw();
   const key=A.meta.id,revision=A.state.rev;
   return showPassages(A,{openModal,download,message,note:(index,frame,text)=>{
-   if(draft.trim()){close();switchTab('notes');message('Enregistre la note en cours avant d’en créer une autre.');return}
-   if(A.meta.id!==key||A.state.rev!==revision||dirty){close();message('La série a changé. Rouvre Passages.',true);return}
+   if(draft.trim()){close();switchTab('notes');message(ui('Enregistre la note en cours avant d’en créer une autre.'));return}
+   if(A.meta.id!==key||A.state.rev!==revision||dirty){close();message(ui('La série a changé. Rouvre Passages.'),true);return}
    close();selectRep(A,index);jump(frame,A);
    kind='Observation';draft=text;bound={f:frame,time:sec(A),id:crypto.randomUUID().replaceAll('-',''),rep:index+1};
    switchTab('notes');const field=$('#noteText');field.focus();field.setSelectionRange(text.length,text.length);
@@ -1242,10 +1270,10 @@ async function handle(actName,d){
  case 'coach':return exportCoach();
  case 'png':case 'md':case 'csv':return exportNow(actName);
  case 'movie':{
-  const result=await job('render/'+A.meta.id,{sha:A.info.sha,start:bounds()[0],end:bounds()[1],rate:+$('#speed').value,trail,pose,
-   single,views:screens().map(v=>({id:v.meta.id,rev:v.state.rev,index:v.index,offset:offset(v)}))},'Création du MP4');
+  const result=await job('render/'+A.meta.id,{format:$('#exportFormat').value,sha:A.info.sha,start:bounds()[0],end:bounds()[1],rate:+$('#speed').value,trail,pose,
+   single,views:screens().map(v=>({id:v.meta.id,rev:v.state.rev,index:v.index,offset:offset(v)}))},ui('Création du MP4'));
   const a=document.createElement('a');a.href='/exports/'+result.file;a.download=result.file;a.click();
-  return message('MP4 prêt · '+fmt(result.duration,1)+' s');
+  return message(`${ui("MP4 prêt ·")} `+fmt(result.duration,1)+' s');
  }
  case 'play':return play();
  case 'loop':loop=!loop;break;
@@ -1272,7 +1300,7 @@ async function handle(actName,d){
  case 'compare':if(B)return removeB();return library('B');
  case 'sync':return syncModal();
  case 'shift':position(p,p.f+Number(d.i));p.offset=sec(p)-sec(A);sync='manual';drawAll();remember();
-  $('#shift'+p.id).textContent='Décalage de '+p.id+' · '+fmt(offset(p),3)+' s';return;
+  $('#shift'+p.id).textContent=`${ui("Décalage de")} `+p.id+' · '+fmt(offset(p),3)+' s';return;
  case 'align':close();cancelAdding();single=!!rep(A);align(d.key);updateHeaders();break;
  case 'draw':return drawModal();
  case 'tool':return begin(d.type);
@@ -1285,7 +1313,7 @@ async function handle(actName,d){
  case 'anchor':return begin('track',focus,{radius:+$('#radius').value,reset:d.reset==='1'});
  case 'calibrate':return calibration();
  case 'scale':{
-  const mm=+$('#mm').value;if(mm<10||mm>5000)return message('Indique une longueur de 10 à 5 000 mm.',true);
+  const mm=+$('#mm').value;if(mm<10||mm>5000)return message(ui('Indique une longueur de 10 à 5 000 mm.'),true);
   return begin('scale',focus,{mm});
  }
  case 'unscale':close();return commit(p,s=>s.scale=null);
@@ -1296,15 +1324,16 @@ async function handle(actName,d){
   const updated={...r,[d.key]:p.f};
   if(['start','bottom'].includes(d.key)&&updated.bottom>updated.push&&r.bottom===r.push)updated.push=updated.bottom;
   if(updated.push<updated.bottom&&d.key==='push'&&r.push===r.bottom)updated.bottom=updated.push;
-  if(updated.start>updated.bottom||updated.bottom>updated.push||updated.push>=updated.top)return message('Garde l’ordre départ, bas, montée, fin. Ajuste le repère voisin au besoin.',true);
-  if((p.index>0&&updated.push<=p.state.segments[p.index-1].push)||(p.index+1<p.state.segments.length&&updated.push>=p.state.segments[p.index+1].push))return message('La montée doit rester entre celles des répétitions voisines.',true);
+  if(updated.start>updated.bottom||updated.bottom>updated.push||updated.push>=updated.top)return message(ui('Garde l’ordre départ, bas, montée, fin. Ajuste le repère voisin au besoin.'),true);
+  if((p.index>0&&updated.push<=p.state.segments[p.index-1].push)||(p.index+1<p.state.segments.length&&updated.push>=p.state.segments[p.index+1].push))return message(ui('La montée doit rester entre celles des répétitions voisines.'),true);
   await commit(p,()=>Object.assign(r,updated,{edited:true}));if(B)align('manual');break;
  }
+ case 'signals':$('#signals').open=true;$('#signals').scrollIntoView({block:'nearest'});return;
  case 'event':{
   pause();const sequence=Object.keys(events[p.state.lift]),times={...r.events};
-  if(times[d.key]===p.f)delete times[d.key];else times[d.key]=p.f;
+  if(d.clear)delete times[d.key];else times[d.key]=p.f;
   const placed=sequence.map(k=>times[k]).filter(Number.isInteger);
-  if(placed.some((f,i)=>i>0&&f<placed[i-1]))return message('Les commandes doivent respecter l’ordre du geste. Corrige le repère voisin.',true);
+  if(placed.some((f,i)=>i>0&&f<placed[i-1]))return message(ui('Les commandes doivent respecter l’ordre du geste. Corrige le repère voisin.'),true);
   await commit(p,()=>{r.events=times;r.edited=true});
   $('#signals').open=true;return;
  }
@@ -1312,10 +1341,10 @@ async function handle(actName,d){
   r.assess??={};if(r.assess[d.key]?.value===d.value)delete r.assess[d.key];else r.assess[d.key]={value:d.value,frame:p.f};
  });
  case 'saveNote':return saveNote();
- case 'metadata':return changeMeta();
+ case 'metadata':if(d.slot)focus=d.slot;return changeMeta();
  case 'saveMeta':{
-  const payload={rev:p.state.rev,lift:$('#lift').value,exercise:$('#exercise').value.trim(),date:$('#date').value||null,weight:+$('#load').value||null,unit:$('#unit').value,reps:+$('#qty').value||null,rpe:+$('#effort').value||null};
-  if(p.state.lift!==payload.lift&&p.state.segments.some(r=>Object.keys(r.assess||{}).length)&&!confirm('Changer de mouvement réinitialisera la grille IPF. Continuer ?'))return;
+  const payload={rev:p.state.rev,lift:$('#lift').value,exercise:$('#exercise').value.trim()||($('#lift').value===p.state.lift?p.meta.exercise:$('#lift').value),variant:$('#variant').value.trim(),occasion:$('#occasion').value,date:$('#date').value||null,weight:+$('#load').value||null,unit:$('#unit').value,reps:+$('#qty').value||null,rpe:+$('#effort').value||null};
+  if(p.state.lift!==payload.lift&&p.state.segments.some(r=>Object.keys(r.assess||{}).length)&&!confirm(ui('Changer de mouvement réinitialisera la grille IPF. Continuer ?')))return;
   const data=await api('metadata/'+p.meta.id,payload);
   screens().filter(v=>v.meta.id===p.meta.id).forEach(v=>{v.meta=data.meta;v.state=data.state});
   Object.assign(getItem(p.meta.id),data.meta);close();updateHeaders();renderPanel();p.scanned=false;findAutomatic(p);break;
@@ -1325,13 +1354,13 @@ async function handle(actName,d){
 }
 async function importMovie(file){
  if(!file)return;
- close();pause();progress('Copie dans la bibliothèque',0);
+ close();pause();progress(ui('Copie dans la bibliothèque'),0);
  try{
   const id=await new Promise((resolve,reject)=>{
    const req=new XMLHttpRequest();req.open('POST','/api/import');
    req.setRequestHeader('X-Atelier','m1');req.setRequestHeader('X-Filename',encodeURIComponent(file.name));
-   req.upload.onprogress=e=>progress('Copie dans la bibliothèque',Math.round(e.loaded/file.size*100));
-   req.onerror=()=>reject(Error('Copie interrompue.'));
+   req.upload.onprogress=e=>progress(ui('Copie dans la bibliothèque'),Math.round(e.loaded/file.size*100));
+   req.onerror=()=>reject(Error(ui('Copie interrompue.')));
    req.onload=()=>{try{const res=JSON.parse(req.responseText);if(res.id)resolve(res.id);else reject(Error(res.error))}catch(e){reject(e)}};
    req.send(file);
   });
@@ -1357,6 +1386,11 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const el=e.target,p=chosen();
+ if(el.id==='varFilter'||el.id==='contextFilter'){
+  varFilter=$('#varFilter').value;contextFilter=$('#contextFilter').value;
+  return filterVideos($('#filter').dataset.slot);
+ }
+ if(el.id==='lift'){ $('#variant').value='';$('#exercise').value='';$('#variants').innerHTML=variantOptions(el.value) }
  if(el.dataset.replist)selectRep(pane(el.dataset.replist),+el.value);
  if(el.id==='speed')screens().forEach(v=>v.video.playbackRate=+el.value);
  if(el.id==='noteKind')kind=el.value;
@@ -1385,20 +1419,16 @@ $('#plot').onpointerdown=e=>{$('#plot').setPointerCapture(e.pointerId);plotSeek(
 $('#plot').onpointermove=e=>{if($('#plot').hasPointerCapture(e.pointerId))plotSeek(e)};
 new ResizeObserver(()=>{screens().forEach(fit);drawAll()}).observe($('#screens'));
 modal.addEventListener('click',e=>{if(e.target===modal)close()});
-async function start(){
- iconsInit();setToolbar();await refresh();
- setInterval(()=>api('ping').catch(()=>saved('Session interrompue',true)),60000);
- if(!all.length){
-  $('#title').textContent='Ta première analyse';
+function welcome(){
+  $('#title').textContent=ui('Ta première analyse');
   document.body.classList.add('welcome');
   $('#A').innerHTML=`<div class="empty">
    <div class="intro"><div class="kicker">SQUAT &nbsp; / &nbsp; BENCH PRESS &nbsp; / &nbsp; DEADLIFT</div>
-   <h2>Ta première<br>analyse vidéo.</h2>
-   <p>Observe la trajectoire de la barre. Compare tes répétitions et garde tes notes sur ce PC.</p>
-   ${btn('library',icon('plus')+' Ajouter une vidéo','','primary')}
-   ${personal?'':btn('demo',icon('play')+' Essayer la simulation','','quiet')}
-   <p class="legal">© 2026 pierremarcgervais-gif · <a href="/license" target="_blank" rel="noopener">GPL-3.0-only</a><br>Logiciel sans garantie · <a href="/engagement" target="_blank" rel="noopener">Versions officielles gratuites</a></p></div>
-   <svg viewBox="0 0 450 440" class="guide" aria-label="Schéma du suivi d’un disque">
+   <h2>${ui("Ta première")}<br>${ui("analyse vidéo.")}</h2>
+   <p>${ui("Observe la trajectoire de la barre. Compare tes répétitions et garde tes notes sur ce PC.")}</p>
+   ${btn('library',icon('plus')+` ${ui("Ajouter une vidéo")}`,'','primary')}
+   ${personal?'':btn('demo',icon('play')+` ${ui("Essayer la simulation")}`,'','quiet')}<p class="legal">© 2026 pierremarcgervais-gif · <a href="/license" target="_blank" rel="noopener">GPL-3.0-only</a><br>${lang('Logiciel sans garantie','No warranty')} · <a href="/engagement" target="_blank" rel="noopener">${lang('Versions officielles gratuites','Free official releases')}</a></p></div>
+   <svg viewBox="0 0 450 440" class="guide" aria-label="${ui("Schéma du suivi d’un disque")}">
     <defs><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" stroke="#343b41" stroke-width="1" fill="none"/></pattern></defs>
     <rect width="450" height="440" fill="url(#grid)"/>
     <g fill="none" stroke="#515b64"><path d="M64 75H410M64 348H410" stroke-dasharray="6 6"/><path d="M60 75H38V348H60"/><circle cx="235" cy="90" r="73"/><circle cx="235" cy="90" r="19"/></g>
@@ -1407,11 +1437,28 @@ async function start(){
     <path d="M248 319C202 220 206 207 235 90M220 102L235 90L242 109" stroke="#c4f765" stroke-width="5" stroke-linecap="round" fill="none"/>
     <circle cx="248" cy="319" r="14" fill="#12181b" stroke="#c4f765" stroke-width="5"/>
     <circle cx="248" cy="319" r="5" fill="#c4f765"/>
-    <text x="57" y="181" fill="#c4f765" font-family="Consolas" font-size="15">Montée</text>
-    <text x="301" y="181" fill="#ffad64" font-family="Consolas" font-size="15">Descente</text>
+    <text x="57" y="181" fill="#c4f765" font-family="Consolas" font-size="15">${ui("Montée")}</text>
+    <text x="301" y="181" fill="#ffad64" font-family="Consolas" font-size="15">${ui("Descente")}</text>
    </svg></div>`;
   renderPanel();return;
  }
+
+function refreshLanguage(){
+ $('#saved').textContent=ui(savedKey);
+ $('#toast').hidden=true;
+ if($('#busy').hidden){$('#job').textContent='';$('#jobDetail').textContent=''}
+ if(!A){if(!all.length)welcome();return}
+ updateHeaders();renderPanel();drawAll();
+ if(drawing)promptDraw();
+ if(adding){act('cancelRep').textContent=ui('Annuler');guideAdding()}
+}
+// Register icon labels before capturing the bilingual shell.
+iconsInit();
+installLanguagePicker(refreshLanguage);
+async function start(){
+ setToolbar();await refresh();
+ setInterval(()=>api('ping').catch(()=>saved('Session interrompue',true)),60000);
+ if(!all.length)return welcome();
  let last;
  try{last=JSON.parse(localStorage.getItem('atelier:last'))}catch{}
  const opening=getItem(last?.a)?last:initial;
@@ -1423,4 +1470,5 @@ async function start(){
   fullVideo();
  }
 }
-start().catch(err=>{problem(err);$('#title').textContent='Choisir une série';renderPanel()});
+const guidance=()=>guide({openModal,btn,close,personal});
+start().then(()=>guidance().first()).catch(err=>{problem(err);$('#title').textContent=ui('Choisir une série');renderPanel()});

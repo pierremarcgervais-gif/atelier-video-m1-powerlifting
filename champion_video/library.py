@@ -57,7 +57,7 @@ def metadata(name):
     exercise = " ".join((body[:load.start()] if load else body).split()).strip(" -")
     if re.search(r"\bsqu(?:at|ar)\b|\bquat\b", exercise):
         lift = "squat"
-    elif re.search(r"bench|spoto|tng", exercise):
+    elif re.search(r"bench|spoto|tng|larsen|block press|pin press", exercise):
         lift = "bench"
     elif re.search(r"deadlift|\bdl\b", exercise):
         lift = "deadlift"

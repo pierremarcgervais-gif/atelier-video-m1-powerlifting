@@ -11,3 +11,6 @@ __pycache__/
 *.mkv
 *.webm
 *.csv
+
+!docs/Performance.png
+!docs/Visite.png

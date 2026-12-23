@@ -1,8 +1,18 @@
-# Atelier vidéo M1 · 2.1.0
+# Atelier vidéo M1 · 3.0.0
 
 Un outil gratuit pour analyser localement des séries de squat, de bench press et de deadlift sur PC Windows x64. Aucun compte requis. Les mesures et les notes restent dans ton installation personnelle.
 
-## 2.1 · Pourquoi la dernière répétition paraît-elle plus lente ?
+## Premiers pas en 3.0
+
+Choisis **English** ou **Français**. La visite guidée présente six étapes. Retrouve-la dans **Menu** avec l’aide, les nouveautés, les crédits et la licence.
+
+- **Décrire la série** indique la date, la charge, le nombre de répétitions, ta perception de l’effort (RPE), la variante et le contexte. Le nom pour RepOne reste indépendant de la variante. Garde une bibliothèque par athlète.
+- **Performance** réunit le profil charge-vitesse, la tendance du maximum estimé et les records et cibles. Essaie le calculateur RPE même sans historique. La plage teste des coefficients de 2 à 4 % par répétition et point de réserve. Vérifie les limites dans « Comprendre les estimations ». Il s’agit de scénarios, sans modification du programme.
+- **IPF** est expérimental. Marque les signaux à l’oreille puis vérifie les alertes. Les cartes indiquent des motifs possibles. Clique sur un horodatage pour retourner à l’image. La qualité et l’angle limitent tes observations. Laisse les points non visibles en suspens.
+- **Exporter** propose aussi 9∶16, 4∶5, 1∶1, 16∶9 et une copie légère. Le MP4 est silencieux et garde l’image entière, avec les tracés choisis. Les visages restent visibles.
+- **Performance → Stockage** libère les copies de lecture sélectionnées. Les vidéos ouvertes et les essais masqués sont exclus. L’atelier conserve une fiche de mesures, les notes et les originaux. Une réouverture recrée la copie de lecture. Garde tes vidéos et ta sauvegarde privée à part.
+
+## Pourquoi la dernière répétition paraît-elle plus lente ?
 
 Ouvre **Passages** dans une série A de deux montées ou plus. Choisis ta référence à gauche et une autre répétition à droite. Change la hauteur avec le curseur. Les images réelles les plus proches de cette hauteur relative apparaissent ensemble. Vérifie la position des hanches, des genoux et de la barre sans confondre la hauteur avec le temps écoulé.
 
@@ -118,4 +128,4 @@ python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/2.1.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/3.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

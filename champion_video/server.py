@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from . import CACHE, PRIVATE, ROOT
 from .library import catalog, project_mode
-from . import validation, repone, snapshots
+from . import validation, repone, snapshots, strength
 from .imports import describe, receive
 from .demo import simulate
 from .render import render, coach_package
@@ -29,9 +29,16 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/reliability.js": ("reliability.js", "text/javascript"),
           "/benchmarks.js": ("benchmarks.js", "text/javascript"),
           "/validation.js": ("validation.js", "text/javascript"),
-          "/model.js": ("model.js", "text/javascript"),
           "/passages.js": ("passages.js", "text/javascript"),
           "/passages-view.js": ("passages-view.js", "text/javascript"),
+          "/language.js": ("language.js", "text/javascript"),
+          "/strength.js": ("strength.js", "text/javascript"),
+          "/performance.js": ("performance.js", "text/javascript"),
+          "/guide.js": ("guide.js", "text/javascript"),
+          "/platform.js": ("platform.js", "text/javascript"),
+          "/studio.css": ("studio.css", "text/css"),
+          "/english.js": ("english.js", "text/javascript"),
+          "/model.js": ("model.js", "text/javascript"),
           "/precision.js": ("precision.js", "text/javascript"),
           "/metrics.js": ("metrics.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
 
@@ -72,7 +79,7 @@ class Workshop(ThreadingHTTPServer):
             self.paths, self.items = catalog(self.root, self.cache, self.private)
             repone.supplement(self.private,self.items)
             for key, meta in self.items.items():
-                if len(meta["sensors"]) < 2 or not meta["ready"]:
+                if len(meta["sensors"]) < 2:
                     continue
                 info = read_json(self.cache/key/"video.json", {})
                 sha = info.get("sha", "")
@@ -131,6 +138,8 @@ class Workshop(ThreadingHTTPServer):
                     scanned=cached(folder, info, state["lift"]) is not None)
 
     def run(self, kind, key, data, update):
+        if kind == "archive":
+            return strength.archive(self, data, update)
         if kind == "open":
             return self.detail(key, update)
         info, meta = self.info(key)
@@ -304,6 +313,10 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if path == "/api/snapshots":
                 return self.respond(snapshots.manage(srv,data))
+            if path == "/api/strength":
+                return self.respond(strength.settings(srv, data))
+            if path == "/api/archive":
+                return self.respond(srv.start_job("archive", None, data))
             if path == "/api/validation/start":
                 validation.arm(srv)
                 return self.respond(validation.summary(srv))
@@ -333,6 +346,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(result)
             if kind == "note":
                 return self.respond(add_note(data, validation.display(srv, meta), info, srv.private, srv.cache))
+        elif path == "/api/strength":
+            return self.respond(strength.history(srv))
         elif path == "/api/validation":
             return self.respond(validation.summary(srv))
         elif path == "/api/catalog":

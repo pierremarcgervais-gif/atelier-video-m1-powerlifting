@@ -1,29 +1,27 @@
 # Atelier vidéo M1 · Windows x64
 
-[Français](README.md) · Free desktop video review for powerlifters. The app interface is in French. No account or bar speed sensor required.
+[Français](README.md) · Free desktop video review for powerlifters. Choose English on the first guided tour or use the language picker at any time. No account or bar speed sensor required.
 
-## [Download the Christmas edition · Windows x64 ZIP](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v2.1.0/Cadeau-de-Noel-Atelier-Video-M1-2.1.0.zip)
+## [Download the Christmas edition · Windows x64 ZIP](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v3.0.0/Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip)
 
-1. Open **Releases → v2.1.0 → Assets** on the repository page. Download **`Cadeau-de-Noel-Atelier-Video-M1-2.1.0.zip`**. The automatic *Source code* archives are for developers.
+1. Open **Releases → v3.0.0 → Assets** on the repository page. Download **`Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip`**. The automatic *Source code* archives are for developers.
 2. [Check the SHA‑256 hash](README.md#vérifier-le-téléchargement) and the source of your download. The installer is unsigned. Keep Windows protections enabled. If the file is blocked or you cannot verify it, stop.
 3. Choose **Extract all**, open **BIENVENUE.html** and run the Windows x64 installer. Click **Installer** then **Ouvrir**. Setup needs an internet connection and downloads about 150 MB. Keep the local console open while you review your sets in Edge or Chrome. You can work offline after installation.
 
-[![Two simulated reps with different speeds](docs/Passages.png)](docs/Passages.png)
+[![Example strength and velocity profile with fictional data](docs/Performance.png)](docs/Performance.png)
 
-## Try two reps without filming yourself
+## Explore version 3
 
-Click **Essayer la simulation** and wait for both reps. Open **Passages**. Pick a reference rep and a comparison rep. Drag the **Hauteur** slider to compare the nearest recorded frames at equal relative bar height. **Durée** shows extra time in each quarter. **Part du temps** compares the share of total ascent time in percentage points. The ≈ symbol flags differences that need review. **Fiche PNG** saves a chart without footage, names, dates, weights or personal notes. **Noter cette image** drafts a note at the selected frame.
+- **Menu → Guided tour** replays the six steps. The menu includes help, the README, release notes, copyright and offline license information.
+- Try the simulated plate. Wait for two reps, open **Splits** and compare the same relative height. Check the time spent in each quarter of the ascent. Add a note at the corresponding frame or save a chart without footage.
+- Import a set and enter its date, load, reps, RPE, variation and context. Choose training or meet. Keep one athlete per library. Pick the actual RepOne set when several match.
+- Open **Performance → See example** to try a fictional profile. Enter competition bests and goals separately. Use your own rating before comparing it with the speed estimate. The standalone RPE calculator needs no history.
+- In **IPF**, mark commands manually. Red flags a risk you marked. The card explains the possible failure. White needs a completed checklist. Unclear views stay unresolved. This experimental review cannot decide a competition attempt.
+- Export a silent MP4 for vertical, square, portrait or landscape playback. Review visible faces before sharing. Under **Storage**, free selected playback copies without removing originals or notes.
 
-To compare different videos, select **Comparer**, load the same set on the right and pick **R2**. Use the arrow keys to step through the lift, **Space** to play and **N** to add a note.
+[Read about methods and limitations](docs/METHODES.md#english-summary) · [View the player](docs/Apercu.png) · [See two reps](docs/Passages.png)
 
-| In the app | What to do |
-| --- | --- |
-| Bibliothèque → Ajouter une vidéo | Add a squat, bench press or deadlift video from your phone. |
-| Vidéo entière · + Rép. | Watch the full recording and add a missed rep. Check the tracked point and both ends of each ascent. |
-| Ajuster le suivi | Check the plate outline and its diameter to measure bar speed. Camera angle, timing and scale affect estimates. |
-| Posture · IPF | Review angles and make your own observations. This independent app does not referee lifts. |
-| Validation | Optionally import a RepOne per-rep CSV with English headers. Freeze your video estimate before choosing the matching set. |
-| Carnet | Revisit your notes. Back up your files before updating or uninstalling. |
+Before upgrading, back up your records in Validation, save your original videos separately and close the player and console. Reinstall in the existing location.
 
 The app keeps local copies of your videos. If you open an issue, use the simulated clip and describe the steps. Keep personal clips, notes, backups, logs and RepOne exports private.
 

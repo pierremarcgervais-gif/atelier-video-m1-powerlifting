@@ -1,3 +1,23 @@
+# Atelier vidéo M1 · 3.0.0
+
+## La vidéo rejoint ton carnet de force
+
+- Visite guidée en six étapes, français et anglais. **Menu** donne accès à l’aide, au README, aux nouveautés et aux mentions légales.
+- **Performance** regroupe un calculateur RPE autonome, la progression du maximum estimé, la relation charge-vitesse et des objectifs de compétition. Un exemple fictif est fourni.
+- **IPF** relie les commandes que tu places aux images, aux indices de mouvement et aux motifs de refus. Revue expérimentale sur un seul angle.
+- Variantes libres et suggérées, filtres par contexte et archivage des mesures. Les copies de lecture peuvent être retirées séparément.
+- Quatre formats sociaux et une copie légère. Aucun envoi automatique.
+
+Avant de mettre à jour, sauvegarde tes données dans Validation et conserve tes vidéos à part. Ferme la console avant d’installer. Les calculs de vitesse du lecteur restent ceux de la 2.0. Les nouveaux profils ne modifient pas les essais de validation à l’aveugle.
+
+## Étapes envisagées après la 3.0
+
+- Comparer les estimations figées aux prochaines séances et publier les écarts par mouvement, variante et qualité du suivi.
+- Étudier la synchronisation de deux angles d’une même tentative et l’identification audio des commandes avec confirmation.
+- Évaluer le remplacement volontaire d’un original par une copie compressée seulement si la correspondance image par image et la récupération sont garanties.
+
+## Historique
+
 # Atelier vidéo M1 · 2.1.0
 
 ## 2.1.0 · Passages

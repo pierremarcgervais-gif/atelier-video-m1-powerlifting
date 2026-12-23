@@ -11,8 +11,9 @@ import zipfile
 WIN=Path(__file__).resolve().parent
 SRC=WIN.parent
 ROOT=SRC.parent
-VERSION="2.1.0"
-FILES=["__init__.py","__main__.py","media.py","motion.py","automatic.py","calibration.py","library.py","imports.py",
+VERSION="3.0.0"
+FILES=['strength.py','web/strength.js','web/performance.js','web/platform.js','web/guide.js','web/studio.css','web/language.js','web/english.js',
+       "__init__.py","__main__.py","media.py","motion.py","automatic.py","calibration.py","library.py","imports.py",
        "notebook.py","install.py","server.py","bootstrap.py","render.py","demo.py",
        "web/index.html","web/app.js","web/metrics.js","web/passages.js","web/passages-view.js","web/precision.js","web/model.js","web/validation.js","web/benchmarks.js","validation.py","repone.py","snapshots.py","web/reliability.js","web/app.css"]
 APP={"champion_video/"+name:SRC/name for name in FILES}
@@ -20,7 +21,7 @@ APP.update({name:WIN/name for name in ["packages.tsv","Ouvrir Atelier video.cmd"
 NOTICES={"LICENSE.txt":ROOT/"LICENSE","ENGAGEMENT.md":ROOT/"ENGAGEMENT.md","TIERS.md":ROOT/"TIERS.md"}
 APP.update(NOTICES)
 APP["docs/Disque.mp4"]=ROOT/"docs/Disque.mp4"
-DOCS={name:ROOT/"docs"/name for name in ("Apercu.png","Passages.png","Simulation.mp4","BIENVENUE.html","NOTES-DE-VERSION.md")}
+DOCS={name:ROOT/"docs"/name for name in ("Apercu.png","Passages.png","Performance.png","Visite.png","METHODES.md","Simulation.mp4","BIENVENUE.html","NOTES-DE-VERSION.md")}
 SOURCE={"champion_video/"+name:SRC/name for name in FILES}
 SOURCE.update({"champion_video/windows/"+name:WIN/name for name in
                ["packages.tsv","Ouvrir Atelier video.cmd","README.md","Setup.cs","build.py","ignore.txt"]})
