@@ -14,15 +14,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Atelier vidéo M1")]
 [assembly: AssemblyProduct("Atelier vidéo M1")]
-[assembly: AssemblyFileVersion("20.0.0.0")]
-[assembly: AssemblyVersion("20.0.0.0")]
+[assembly: AssemblyFileVersion("21.0.0.0")]
+[assembly: AssemblyVersion("21.0.0.0")]
 [assembly: AssemblyCopyright("© 2026 pierremarcgervais-gif • GPL-3.0-only")]
 
 class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="20.0.0";
+    const string Version="21.0.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();

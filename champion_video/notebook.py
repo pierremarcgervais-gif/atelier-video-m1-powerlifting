@@ -175,7 +175,7 @@ def angles_at(state, frame):
     return result
 
 
-def add_note(data, meta, info, private=PRIVATE, cache=CACHE):
+def add_note(data, meta, info, private=PRIVATE, cache=CACHE, source_server=None):
     # One immutable Markdown source per observation. Stable request IDs make retries idempotent.
     note_id = data["id"]
     check(re.fullmatch(r"[0-9a-f]{32}", note_id))
@@ -194,7 +194,13 @@ def add_note(data, meta, info, private=PRIVATE, cache=CACHE):
         summary = dict(id=note_id, created=now, video=meta["id"], sha=info["sha"], rev=state["rev"],
                        week=meta["week"], source=meta["projectPath"], date=meta["date"],
                        lift=state["lift"], kind=data["kind"], frame=frame, time=seconds, rep=rep)
-        selected, row = matched_sensor(state, meta, rep-1) if rep else (None, None)
+        if rep and source_server is not None:
+            from .trackers import for_rep
+            selected, row = for_rep(source_server, meta, info, state, rep-1)
+        else:
+            selected, row = matched_sensor(state, meta, rep-1) if rep else (None, None)
+        if selected and selected.get("label"):
+            summary["tracker"] = selected["label"]
         summary.update(exercise=meta.get("exercise"), weight=meta.get("weight"), unit=meta.get("unit"),
                        rpe=meta.get("rpe"), angles=angles_at(state, frame),
                        avg=row.get("avg") if row else None,
@@ -226,7 +232,8 @@ def add_note(data, meta, info, private=PRIVATE, cache=CACHE):
             if row:
                 if row["avg"] is not None:
                     how = "choix de l’athlète" if state.get("sensor") else "correspondance unique"
-                    lines += ["", f"RepOne · série {escape(str(selected['number']))} · {how} · "
+                    title = selected.get("label") or f"RepOne · série {escape(str(selected['number']))} · {how}"
+                    lines += ["", f"{title} · "
                               f"moyenne concentrique {row['avg']:.2f} m/s"]
         replace_text(path, "\n".join(lines)+"\n")
         notebook_index(private)

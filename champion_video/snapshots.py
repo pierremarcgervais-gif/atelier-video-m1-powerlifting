@@ -16,6 +16,7 @@ from .notebook import LOCK, Conflict, notebook_index
 FILE=re.compile(r"(?:opening\.json|strength\.json|(?:tracked|series|archive)/[a-f0-9]{24}\.json|"
                 r"analyses/[a-f0-9]{64}(?:\.previous)?\.json|"
                 r"carnet/[a-f0-9]{64}/[a-f0-9]{32}\.md|"
+                r"tracker\.json|trackers/(?:vitruve|gymaware|stance|other)/[a-f0-9]{24}\.json|"
                 r"ipf/[a-f0-9]{64}\.json|"
                 r"validation/(?:protocol|attempts/[a-f0-9]{64})\.json|"
                 r"repone/(?:dates\.json|[a-f0-9]{64}\.csv))")

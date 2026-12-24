@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
 // SPDX-License-Identifier: GPL-3.0-only
 import {t as ui,formatNumber as fmt,locale,language,labelsFor,localMessage,installLanguagePicker} from './language.js';
+import {reading,tracker,devicePanel,labelFor,settings,wizard} from './tracker.js';
+import {attachPan,zoomFit} from './pan.js';
 import {showReview} from './review.js';
 import {showPassages} from './passages-view.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
@@ -16,7 +18,7 @@ import {variant,variantLabel,presets} from './strength.js';
 import {performanceView} from './performance.js';
 import {guide,exampleWindow} from './guide.js';
 const lang=(fr,en)=>language()==='en'?en:fr;
-const release='2.0'; // Frozen velocity model. Presentation version 20.0.
+const release='2.0'; // Frozen velocity model. Presentation version 21.0.
 const occasion=m=>m.occasion==='training'?lang('Entraînement','Training'):m.occasion==='meet'?lang('Compétition','Meet'):lang('Non classée','Unclassified');
 let varFilter='',contextFilter='';
 import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,poseAt,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
@@ -64,7 +66,8 @@ const sec=p=>p.info.pts[p.f];
 const timeOf=(p,f)=>p.info.pts[f];
 const fixedFrame=(p,f)=>clamp(f,0,p.info.frames-1);
 const segmentMetrics=p=>summary(p.state,p.info,rep(p));
-const sensor=p=>sensorRep(p.state,p.meta,rep(p));
+let device='none';
+const sensor=p=>reading(p,rep(p));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function message(text,err=false){
  const el=$('#toast');clearTimeout(msgTimer);el.hidden=false;el.textContent=localMessage(text);el.className=err?'amber':'';
@@ -125,7 +128,7 @@ window.addEventListener('beforeunload',e=>{if(dirty||draft.trim()){e.preventDefa
 async function refresh(rescan=false){
  if(rescan)await api('refresh',{});
  const data=await api('catalog');
- all=data.items;book=data.notes;canPose=data.pose;personal=data.personal;initial=data.opening;
+ device=data.tracker;all=data.items;book=data.notes;canPose=data.pose;personal=data.personal;initial=data.opening;
  $('#count').textContent=all.length;
  $('#pending').textContent=all.filter(concealed).length||'';
 }
@@ -253,15 +256,7 @@ function setToolbar(){
  act('sync').innerHTML=icon('link')+esc(labels[sync]||({manual:ui('Manuel'),peak:ui('Pic de vitesse')})[sync]);
  $('#mode').disabled=!A;
 }
-function fit(p){
- const outer=p.media.getBoundingClientRect();
- const s=Math.min(outer.width/p.info.w,outer.height/p.info.h)*p.zoom;
- const w=p.info.w*s,h=p.info.h*s;
- const x=w<=outer.width?(outer.width-w)/2:clamp(outer.width/2-w*p.cx,outer.width-w,0);
- const y=h<=outer.height?(outer.height-h)/2:clamp(outer.height/2-h*p.cy,outer.height-h,0);
- Object.assign(p.stage.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
- p.scale=s;
-}
+function fit(p){zoomFit(p)}
 function makePane(id,data,index){
  const root=$('#'+id);root.hidden=false;
  root.innerHTML=`<div class="media"><div><video playsinline muted preload="auto"></video><canvas></canvas></div></div><span class="commandCue" hidden></span><div class="screenHead"></div><div class="screenFoot"></div>`;
@@ -273,11 +268,9 @@ function makePane(id,data,index){
  video.addEventListener('loadedmetadata',()=>{fit(p);position(p,p.f);drawAll()});
  video.src='/movie/'+p.meta.id;
  video.addEventListener('seeked',()=>draw(p));
- canvas.addEventListener('pointerdown',e=>tap(e,p).catch(problem));
+ attachPan(p,()=>!!drawing,e=>tap(e,p).catch(problem),()=>draw(p));
  canvas.addEventListener('pointermove',e=>{if(drawing&&drawing.slot===p.id){drawing.hover=coord(p,e);draw(p)}});
  canvas.addEventListener('pointerleave',()=>{if(drawing){drawing.hover=null;draw(p)}});
- canvas.addEventListener('dblclick',e=>{if(!drawing){const [x,y]=coord(p,e);zoomAt(p,p.zoom===1?2:1,x,y)}});
- canvas.addEventListener('wheel',e=>{if(e.ctrlKey||e.shiftKey){e.preventDefault();const [x,y]=coord(p,e);zoomAt(p,p.zoom*(e.deltaY>0?.8:1.25),x,y)}},{passive:false});
  fit(p);return p;
 }
 function dispose(p){
@@ -455,7 +448,7 @@ async function removeRep(p){
  const old=screens().map(v=>[v,rep(v)]);
  await commit(p,s=>s.segments.splice(s.segments.indexOf(item),1));
  for(const [v,r] of old)if(r&&r!==item)v.index=v.state.segments.indexOf(r);
- single=false;refreshPassages(p);message(ui('Passage retiré. Vérifie la numérotation et RepOne.'));
+ single=false;refreshPassages(p);message(lang('Passage retiré. Vérifie la numérotation et les vitesses.','Segment removed. Check rep numbers and speeds.'));
 }
 
 async function openVideo(id,slot='A',index=0,keep=false){
@@ -697,7 +690,7 @@ function coord(p,e){
  return [clamp(Math.round((e.clientX-r.left)*p.info.w/r.width),0,p.info.w-1),clamp(Math.round((e.clientY-r.top)*p.info.h/r.height),0,p.info.h-1)];
 }
 function zoomAt(p,z,x,y){
- p.zoom=clamp(z,1,5);p.cx=x/p.info.w;p.cy=y/p.info.h;fit(p);draw(p);
+ p.zoom=clamp(z,1,5);p.cx=p.zoom===1?.5:x/p.info.w;p.cy=p.zoom===1?.5:y/p.info.h;fit(p);draw(p);
 }
 const hints=labelsFor({
  track:['Vise le centre du manchon ou du disque.'],zoom:['Clique sur la zone à agrandir.'],
@@ -789,7 +782,7 @@ function estimateDetails(p,estimate,profile){
    seg([timeLink(p,r.push,ui('Décollage')),timeLink(p,d.frame,`${ui("Test à")} `+fmt(d.ts,3)+' s'),timeLink(p,r.top,ui('Sommet'))].join(''))+
    `<p>${ui("Si RepOne finit au sommet filmé, sa mesure commence après")} `+fmt(100*d.skipped,0)+` ${ui("% de la course. Sur cet intervalle, la vidéo donne")} `+fmt(d.height*1000,0)+` ${ui("mm et")} `+fmt(d.avg,3)+` ${ui("m/s. À départ commun, elle donne")} `+fmt(d.earlyHeight*1000,0)+' mm.</p>'+
    '<p class="amber">'+(d.consistent?`${ui("Un début plus tardif est plausible.")} `:`${ui("Les bornes restent incertaines.")} `)+`${ui("Ce test réutilise la durée du capteur. Il ne change ni la vitesse estimée ni les repères.")}</p>`);
- }else if(r&&q&&s.points.length){
+ }else if(tracker(p)==='repone'&&r&&q&&s.points.length){
   html+=group(ui('Estimation avec RepOne'),`<p>${ui("Il faut un suivi net et deux autres montées avec des échelles cohérentes. Vérifie les repères ou calibre une distance.")}</p>`);
  }
  const range=frameSensitivity(s,p.info,r,estimate);
@@ -806,6 +799,7 @@ function estimateDetails(p,estimate,profile){
 }
 function measures(){
  const ps=screens(),p=chosen(),s=p.state,r=rep(p),m=p.meta,values=ps.map(v=>segmentMetrics(v)),sens=sensorSet(s,m);
+ const kind=tracker(p),sourceName=labelFor(kind);
  const estimated=ps.map(v=>velocityEstimate(v.state,v.info,v.meta,rep(v)));
  const profiles=ps.map(v=>profileEstimate(v.state,v.info,v.meta,rep(v)));
  const estimateRow=(label,key)=>row(label,(_,v,i)=>estimated[i]?fmt(estimated[i][key],3)+' m/s':'—');
@@ -817,10 +811,10 @@ function measures(){
   ${row(ui('Moy. vidéo'),x=>metric(x,'avg',true))}
   ${estimated.some(Boolean)?estimateRow(ui('Moy. estimée¹'),'avg'):''}
   ${profiles.some(Boolean)?row(ui('Profil personnel²'),(_,v,i)=>profiles[i]?fmt(profiles[i].avg,3)+' m/s':'—'):''}
-  ${row(ui('Moy. RepOne'),(_,v)=>sensor(v)?.avg!=null?fmt(sensor(v).avg)+' m/s':'—')}
+  ${kind!=='none'?row(lang('Moy. ','Mean ')+sourceName,(_,v)=>sensor(v)?.avg!=null?fmt(sensor(v).avg,3)+' m/s':'—'):''}
   ${row(ui('Pic vidéo'),x=>metric(x,'peak',true))}
   ${estimated.some(Boolean)?estimateRow(ui('Pic estimé¹'),'peak'):''}
-  ${ps.some(v=>sensor(v)?.peak)?row(ui('Pic RepOne'),(_,v)=>sensor(v)?.peak?fmt(sensor(v).peak)+' m/s':'—'):''}
+  ${ps.some(v=>sensor(v)?.peak)?row(lang('Pic ','Peak ')+sourceName,(_,v)=>sensor(v)?.peak?fmt(sensor(v).peak,3)+' m/s':'—'):''}
   ${row(ui('Course verticale'),x=>metric(x,'height'))}
   ${row(ui('Écart horizontal'),x=>metric(x,'rangeX'))}
   ${row(ui('Milieu · 30 à 70 %'),x=>Number.isFinite(x.mid)?fmt(x.mid)+' s':'—')}
@@ -840,7 +834,7 @@ function measures(){
  `<div class="line">${btn('track',icon('trail')+(s.points.length?ui('Ajuster le suivi'):ui('Suivre la barre')),'',s.points.length?'':'primary')}${btn('calibrate',s.scale?ui('Échelle ✓'):ui('Calibrer'))}</div>`);
  if(running.has(s))html=group(ui('Détection en cours'),`<p>${ui("Tu peux lire la vidéo entière pendant la recherche du disque et des montées.")}</p>`)+html;
  else if(!s.points.length)html=group(ui('Démarrage rapide'),btn('circle',icon('zoom')+` ${ui("Détecter le disque")}`,'','primary')+`<p>${ui("Choisis une image où le disque est entièrement visible. Confirme son contour pour proposer une échelle et suivre le centre.")}</p>`)+html;
- else if(s.scale&&sensor(p)?.avg&&segmentMetrics(p).avg){
+ else if(kind==="repone"&&s.scale&&sensor(p)?.avg&&segmentMetrics(p).avg){
   const x=segmentMetrics(p),ratio=x.avg*x.metric/sensor(p).avg;
   if(Math.abs(1-ratio)>.15)html+=group(ui('Écart entre les sources'),`<p class="amber">${ui("Vidéo")} ${ratio>1?'+':''}${fmt((ratio-1)*100,0)} ${ui("% par rapport à RepOne. Vérifie la série, le plan de l’échelle et les instants de départ et de fin. Le capteur reste la référence de cette série.")}</p>`);
  }
@@ -863,7 +857,7 @@ function measures(){
  if(m.sensorWeek==='CSV local')body+=`<p>${ui("Export RepOne importé sur ce PC.")}</p>`;
  else if(m.sensors.length&&m.sensorWeek&&m.sensorWeek!==m.week)body+=`<p>${ui("Export cumulatif de")} `+esc(m.sensorWeek)+'.</p>';
  if(!sens&&m.sensors.length&&m.lift===s.lift)html=group(`${ui("Choisir la série RepOne ·")} `+p.id,body)+html+explanation;
- else html+=group('RepOne · '+p.id,body);
+ else if(kind==='repone')html+=group('RepOne · '+p.id,body);
  if(s.segments.length){
   const derived=s.segments.map(a=>velocityEstimate(s,p.info,m,a)),show=derived.some(Boolean);
   const errors=derived.flatMap((e,i)=>{
@@ -874,12 +868,12 @@ function measures(){
   const agreement=errors.length?`<div class="cell"><strong>${ui("Écart absolu moyen ·")} ${fmt(errors.reduce((a,e)=>a+e.err,0)/errors.length,3)} m/s</strong>
    <p>${errors.length} ${ui("sur")} ${s.segments.filter(kept).length} ${ui("montées comparées à RepOne.")}</p>
    ${spread(ui('Écart maximal'),btn('rep','R'+(worst.i+1)+' · '+fmt(worst.err,3)+' m/s',`data-i="${worst.i}" data-slot="${p.id}"`,'quiet'))}</div>`:'';
-  html+=group(`${ui("Toutes les montées ·")} `+p.id,`<table><thead><tr><th>${ui("Rép.")}</th><th>${ui("Durée")}</th><th>${ui("Vidéo")}</th>${show?'<th>Est.¹</th>':''}<th>RepOne</th></tr></thead><tbody>${s.segments.map((a,i)=>{
-   const v=summary(s,p.info,a),q=sensorRep(s,m,a);
-   return `<tr class="${i===p.index?'selected':''}"><td>${btn('rep','R'+(i+1)+(['short','partial'].includes(a.status)?' ?':''),`data-i="${i}" data-slot="${p.id}"`,'quiet')}</td><td>${fmt(v.up)} s</td><td>${metric(v,'avg',true)}</td>${show?'<td>'+fmt(derived[i]?.avg,3)+'</td>':''}<td>${q?fmt(q.avg)+(show?'':' m/s'):'—'}</td></tr>`;
+  html+=group(`${ui("Toutes les montées ·")} `+p.id,`<table><thead><tr><th>${ui("Rép.")}</th><th>${ui("Durée")}</th><th>${ui("Vidéo")}</th>${show?'<th>Est.¹</th>':''}${kind==='none'?'':'<th>'+sourceName+'</th>'}</tr></thead><tbody>${s.segments.map((a,i)=>{
+   const v=summary(s,p.info,a),q=reading(p,a);
+   return `<tr class="${i===p.index?'selected':''}"><td>${btn('rep','R'+(i+1)+(['short','partial'].includes(a.status)?' ?':''),`data-i="${i}" data-slot="${p.id}"`,'quiet')}</td><td>${fmt(v.up)} s</td><td>${metric(v,'avg',true)}</td>${show?'<td>'+fmt(derived[i]?.avg,3)+'</td>':''}${kind==='none'?'':'<td>'+(q?.avg?fmt(q.avg,3)+(show?'':' m/s'):q?.peak?lang('Pic ','Peak ')+fmt(q.peak,3):'—')+'</td>'}</tr>`;
   }).join('')}</tbody></table>${show?`<p>${ui("¹ Estimation avec les autres répétitions et moyenne RepOne en m/s.")}</p>`:''}${agreement}`);
  }
- return (concealed(m)?studies.strip(m):'')+html+source(p);
+ return (concealed(m)?studies.strip(m):'')+devicePanel(p,{btn})+html+source(p);
 }
 function source(p){
  const m=p.meta;
@@ -992,7 +986,7 @@ function ipf(){
 }
 function noteContext(n){
  return [n.date,n.exercise||names[n.lift],n.weight?n.weight+' '+(n.unit||''):'',n.rpe!=null?'RPE '+n.rpe:'',
-  n.avg!=null?'RepOne '+fmt(n.avg)+` ${ui("m/s (série")} `+n.number+')':'',...(n.angles||[]).map(a=>fmt(a,1)+'°')].filter(Boolean).join(' · ');
+  n.avg!=null?(n.tracker?esc(n.tracker)+' '+fmt(n.avg,3)+' m/s':'RepOne '+fmt(n.avg)+` ${ui("m/s (série")} `+n.number+')'):'',...(n.angles||[]).map(a=>fmt(a,1)+'°')].filter(Boolean).join(' · ');
 }
 function noteBox(n,lookup=false){
  return `<div class="cell stack">${spread('<strong>'+esc(ui(n.kind))+'</strong>',btn('revisit',(n.rep?'R'+n.rep+' · ':'')+fmt(n.time,3)+' s',`data-id="${n.id}"`,'quiet'))}
@@ -1108,13 +1102,13 @@ function changeMeta(){
  <div class="line"><label>${lang('Variante du profil','Profile variation')}<input list="variants" maxlength="80" id="variant" value="${esc(m.variant||'')}" placeholder="${esc(variantLabel(m))}"><datalist id="variants">${variantOptions(p.state.lift)}</datalist></label>
  <label>${lang('Contexte','Context')}<select id="occasion">${['','training','meet'].map(c=>opt(c,occasion({occasion:c}),c===(m.occasion||''))).join('')}</select></label></div>
  <p>${lang('Choisis une variante ou écris la tienne. Un champ vide conserve le nom de l’exercice pour les courbes.','Choose a variation or type your own. Leave blank to use the exercise name for charts.')}</p>
- <label>${lang('Nom de l’exercice pour RepOne','Exercise name for RepOne')}<input id="exercise"  maxlength="80" value="${esc(m.exercise===m.file.slice(0,m.file.lastIndexOf('.'))?'':m.exercise)}" placeholder="${ui("Ex. low bar squat")}"></label>
+ <label>${device==='repone'?lang('Nom de l’exercice pour RepOne','Exercise name for RepOne'):lang('Nom de l’exercice','Exercise name')}<input id="exercise"  maxlength="80" value="${esc(m.exercise===m.file.slice(0,m.file.lastIndexOf('.'))?'':m.exercise)}" placeholder="${ui("Ex. low bar squat")}"></label>
  <label>${ui("Date de la séance")}<input type="date" id="date" value="${esc(m.date||'')}"></label>
  <div class="line"><label>${ui("Charge")}<input type="number" min="0" id="load" step="any" value="${m.weight||''}"></label>
  <label>${ui("Unité")}<select id="unit">${opt('kg','kg',m.unit==='kg'||!m.weight)}${opt('lb','lb',m.weight&&m.unit==='lb')}</select></label>
  <label>${ui("Rép.")}<input type="number" min="1" max="80" id="qty" value="${m.reps||''}"></label>
  <label>RPE<input type="number" min="0" max="10" id="effort" step=".5" value="${m.rpe||''}"></label></div>
- <p>${ui("Ces indications restent dans l’atelier. Elles ne renomment pas l’original. Une modification des critères d’association peut dissocier RepOne.")}</p>
+ <p>${lang('La fiche reste locale. Une modification peut suspendre une association de capteur.','Set details stay local. Editing them may suspend a tracker link.')}</p>
  ${btn('saveMeta',ui('Enregistrer'),'','primary')}</div>`);
 }
 const toolNames=labelsFor({angle:'Angle · 3 points',trunk:'Tronc / verticale',line:'Segment',vertical:'Verticale',horizontal:'Horizontale',depth:'Profondeur squat',elbow:'Coude au bench',shoulder:'Épaule au deadlift'});
@@ -1179,14 +1173,14 @@ function syncModal(){
  ${btn('close',ui('Terminé'),'','primary')}</div>`);
 }
 function help(){
- openModal(ui('Prise en main · 20.0'),`<div class="stack">
+ openModal(ui('Prise en main · 21.0'),`<div class="stack">
  ${group(ui('1 · Ouvrir une série'),`<p>${ui("Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.")}</p>`)}
  ${group(ui('2 · Suivre puis contrôler'),`<p>${ui("La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.")}</p>`)}
- ${group(ui('3 · Vérifier les vitesses'),`<p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}
+ ${group(ui('3 · Vérifier les vitesses'),`<p>${lang('Choisis ton capteur dans Menu → Paramètres. Sans capteur, calibre une distance connue. Pour un autre appareil que RepOne, vérifie les repères puis choisis Associer des vitesses dans Mesures.','Choose your tracker under Menu → Settings. Without a tracker, calibrate a known distance. For devices other than RepOne, check the markers, then use Link velocities in Measurements.')}</p><p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}
  ${group(ui('4 · Comparer et annoter'),`<p>${ui("Comparer ouvre B, puis + Vue C permet d’aligner trois séries ou trois répétitions. Pour le coach, sélectionne deux passages dans Exporter. Aligne-les avec le bouton de liaison. La grille IPF mémorise tes observations. Notes rattache un commentaire à l’image de A.")}</p>`)}
  ${group(ui('Passages · Revoir la montée à hauteur égale'),`<p>${ui("Ouvre Passages sur une série avec deux montées suivies. Clique sur un quart de la montée et déplace le curseur de hauteur. Durée compare les temps. Part du temps distingue un changement de rythme local d’une montée globalement plus lente. Garde une note à l’image choisie ou exporte une fiche PNG sans vidéo ni nom.")}</p>`)}
  ${group(ui('5 · Valider la précision'),`<p>${ui("Validation masque les vitesses des futures séances. Dans Mesures, vérifie la charge, les montées et la calibration. Fige ta prévision. Choisis ensuite la série RepOne par son numéro. Le bilan distingue la prévision et les calculs qui utilisent les autres répétitions de la série. L’import CSV et les sauvegardes privées se trouvent dans Validation.")}</p>`)}
- ${group(ui('Commandes'),`<p><kbd>${ui("Espace")}</kbd> ${ui("Lecture ·")} <kbd>←</kbd> <kbd>→</kbd> ${ui("Une image ·")} <kbd>${ui("Maj")}</kbd> ${ui("+ flèche Dix images ·")} <kbd>B</kbd> ${ui("Boucle ·")} <kbd>N</kbd> Note · <kbd>${ui("Échap")}</kbd> ${ui("Annuler le tracé")}</p><p>${ui("Double-clic pour zoomer. Maj + molette pour ajuster. Clique sur la courbe pour revoir un instant.")}</p>`)}
+ ${group(ui('Commandes'),`<p><kbd>${ui("Espace")}</kbd> ${ui("Lecture ·")} <kbd>←</kbd> <kbd>→</kbd> ${ui("Une image ·")} <kbd>${ui("Maj")}</kbd> ${ui("+ flèche Dix images ·")} <kbd>B</kbd> ${ui("Boucle ·")} <kbd>N</kbd> Note · <kbd>${ui("Échap")}</kbd> ${ui("Annuler le tracé")}</p><p>${ui("Double-clic pour zoomer, glisser pour déplacer. Maj ou Ctrl + molette pour ajuster sous le pointeur. Clique sur la courbe pour revoir un instant.")}</p>`)}
  <p>${ui("Le suivi 2D et la posture sont des estimations. Une vue masquée ne permet pas de valider une répétition. Aucune donnée n’est publiée par l’atelier.")}</p></div>`);
 }
 async function detect(){
@@ -1234,7 +1228,7 @@ function coachOptions(){
  if(!choices.length)return `<p>${ui("Pour préparer deux extraits pour le coach, compare deux répétitions distinctes et complètes.")}</p>`;
  return group(ui('Sélection privée pour le coach'),`<select id="coachViews" aria-label="${ui("Extraits à joindre")}">${choices.join('')}</select>
  <textarea id="coachQuestion" aria-label="${ui("Question au coach")}" maxlength="1000" placeholder="${ui("Quelle question veux-tu poser sur ces deux passages ?")}"></textarea>
- <p>${ui("Deux MP4 silencieux sans tracés et ta question avec la date, le mouvement, la charge, le RPE et la moyenne RepOne disponibles. Les visages restent visibles. Le carnet reste privé.")}</p>
+ <p>${lang('Deux MP4 silencieux et ta question avec les détails de série et la moyenne du capteur si disponibles. Les visages restent visibles. Le carnet reste privé.','Two silent MP4 clips and your question with set details and the tracker mean if available. Faces remain visible. Notes stay private.')}</p>
  ${btn('coach',ui('Créer le ZIP local'))}<p>${ui("Vérifie le ZIP avant de le partager. Aucun envoi automatique.")}</p>`);
 }
 async function exportCoach(){
@@ -1274,14 +1268,14 @@ function exportNow(action){
   out.toBlob(blob=>download(blob,name+'.png'));return;
  }
  if(action==='csv'){
-  const rows=[[ui('Vue'),'Date',ui('Mouvement'),ui('Charge'),ui('Unité'),ui('Rép.'),ui('Statut'),ui('Départ s'),ui('Bas s'),ui('Montée s'),ui('Fin s'),ui('Durée montée s'),ui('Moy. vidéo px/s'),ui('Moy. vidéo m/s'),ui('Pic vidéo m/s'),ui('Course mm'),ui('Écart horizontal mm'),ui('RepOne série'),ui('RepOne moy. m/s'),ui('RepOne pic m/s'),ui('RepOne course mm'),ui('RepOne durée s'),ui('Estimation vidéo avec échelle RepOne des autres répétitions m/s'),ui('Autres répétitions utilisées'),`${ui("Moyenne estimée")} `+release+' m/s',ui('Écart estimation moins RepOne m/s'),ui('Décalage de durée s'),ui('Références de durée'),ui('Pic à l’échelle de la série m/s'),`${ui("Pic estimé")} `+release+' m/s',ui('Références de pic'),ui('Profil autres dates m/s'),ui('Nombre de dates du profil'),ui('Course supposée du profil mm'),ui('Décalage du profil s'),ui('Export RepOne'),ui('Sensibilité ±1 image min m/s'),ui('Sensibilité ±1 image max m/s'),ui('Moyenne 1.2 m/s'),ui('Pic 1.2 m/s'),ui('Intervalle central s'),ui('Durée ajoutée à l’intervalle s'),ui('Diagnostic avec durée RepOne - départ hypothétique s'),ui('Diagnostic - course au sommet mm'),ui('Diagnostic - moyenne non indépendante m/s'),ui('Début intervalle %'),ui('Moyenne 1.3 m/s'),ui('Pic 1.3 m/s'),ui('Instant du pic pondéré s')]];
+  const rows=[[ui('Vue'),'Date',ui('Mouvement'),ui('Charge'),ui('Unité'),ui('Rép.'),ui('Statut'),ui('Départ s'),ui('Bas s'),ui('Montée s'),ui('Fin s'),ui('Durée montée s'),ui('Moy. vidéo px/s'),ui('Moy. vidéo m/s'),ui('Pic vidéo m/s'),ui('Course mm'),ui('Écart horizontal mm'),ui('RepOne série'),ui('RepOne moy. m/s'),ui('RepOne pic m/s'),ui('RepOne course mm'),ui('RepOne durée s'),ui('Estimation vidéo avec échelle RepOne des autres répétitions m/s'),ui('Autres répétitions utilisées'),`${ui("Moyenne estimée")} `+release+' m/s',ui('Écart estimation moins RepOne m/s'),ui('Décalage de durée s'),ui('Références de durée'),ui('Pic à l’échelle de la série m/s'),`${ui("Pic estimé")} `+release+' m/s',ui('Références de pic'),ui('Profil autres dates m/s'),ui('Nombre de dates du profil'),ui('Course supposée du profil mm'),ui('Décalage du profil s'),ui('Export RepOne'),ui('Sensibilité ±1 image min m/s'),ui('Sensibilité ±1 image max m/s'),ui('Moyenne 1.2 m/s'),ui('Pic 1.2 m/s'),ui('Intervalle central s'),ui('Durée ajoutée à l’intervalle s'),ui('Diagnostic avec durée RepOne - départ hypothétique s'),ui('Diagnostic - course au sommet mm'),ui('Diagnostic - moyenne non indépendante m/s'),ui('Début intervalle %'),ui('Moyenne 1.3 m/s'),ui('Pic 1.3 m/s'),ui('Instant du pic pondéré s'),lang('Source de vitesse','Velocity source'),lang('Capteur moyenne m/s','Tracker mean m/s'),lang('Capteur pic m/s','Tracker peak m/s')]];
   for(const p of screens())p.state.segments.forEach((r,i)=>{
-   const x=summary(p.state,p.info,r),v=sensorRep(p.state,p.meta,r);
+   const x=summary(p.state,p.info,r),v=sensorRep(p.state,p.meta,r),measurement=reading(p,r);
    const estimate=velocityEstimate(p.state,p.info,p.meta,r),profile=profileEstimate(p.state,p.info,p.meta,r);
    const range=frameSensitivity(p.state,p.info,r,estimate);
    const d=intervalCheck(p.state,p.info,p.meta,r,estimate);
    rows.push([p.id,p.meta.date,names[p.state.lift],p.meta.weight,p.meta.unit,i+1,statuses[r.status],...phases.map(k=>timeOf(p,r[k])),x.up,x.avg,x.metric?x.avg*x.metric:null,x.metric?x.peak*x.metric:null,x.metric?x.height*x.metric*1000:null,x.metric?x.rangeX*x.metric*1000:null,v?Number(sensorSet(p.state,p.meta).number):null,v?.avg,v?.peak,v?.rom,v?.duration,estimate?.rawAvg,estimate?.n,
-    estimate?.avg,estimate&&v?.avg>0?estimate.avg-v.avg:null,estimate?.shift,estimate?.timingN,estimate?.rawPeak,estimate?.peak,estimate?.peakN,profile?.avg,profile?.days,profile&&!profile.measured?profile.distance*1000:null,profile?.shift,v?p.meta.sensorWeek:null,range?.low,range?.high,estimate?.previousAvg,estimate?.previousPeak,estimate?.central?.span,estimate?.central?.margin,d?.ts,d?1000*d.height:null,d?.avg,estimate?.central?(estimate.central.lower||10):null,estimate?.avg13,estimate?.peak13,estimate?.peakFrame!=null?timeOf(p,estimate.peakFrame):null]);
+    estimate?.avg,estimate&&v?.avg>0?estimate.avg-v.avg:null,estimate?.shift,estimate?.timingN,estimate?.rawPeak,estimate?.peak,estimate?.peakN,profile?.avg,profile?.days,profile&&!profile.measured?profile.distance*1000:null,profile?.shift,v?p.meta.sensorWeek:null,range?.low,range?.high,estimate?.previousAvg,estimate?.previousPeak,estimate?.central?.span,estimate?.central?.margin,d?.ts,d?1000*d.height:null,d?.avg,estimate?.central?(estimate.central.lower||10):null,estimate?.avg13,estimate?.peak13,estimate?.peakFrame!=null?timeOf(p,estimate.peakFrame):null,measurement?labelFor(tracker(p)):null,measurement?.avg,measurement?.peak]);
   });
   const raw=rows.map(row=>row.map(v=>typeof v==='number'?(Number.isFinite(v)?String(+v.toFixed(4)).replace('.',','):''):String(v??'').replaceAll(';',',')).join(';')).join('\r\n');
   download(new Blob(['\ufeff',raw],{type:'text/csv;charset=utf-8'}),name+'.csv');return;
@@ -1289,9 +1283,9 @@ function exportNow(action){
  const lines=['# '+names[A.state.lift]+' · '+setLabel(A.meta),'',dated(A.meta)+' · '+A.meta.file,'','Source SHA-256 `'+A.info.sha+'`','',
   ui('Mesures en projection 2D. Repères provisoires et avis personnels, sans décision arbitrale.'),''];
  A.state.segments.forEach((r,i)=>{
-  const m=summary(A.state,A.info,r),v=sensorRep(A.state,A.meta,r);
+  const m=summary(A.state,A.info,r),v=reading(A,r);
   lines.push('## R'+(i+1)+' · '+statuses[r.status],'',phases.map(k=>labels[k]+' '+fmt(timeOf(A,r[k]),3)+' s').join(' · '),'',
-   `${ui("Montée")} `+fmt(m.up,3)+` ${ui("s · Moyenne vidéo")} `+(m.metric?fmt(m.avg*m.metric)+' m/s':fmt(m.avg,0)+' px/s')+' · RepOne '+fmt(v?.avg)+' m/s','');
+   `${ui("Montée")} `+fmt(m.up,3)+` ${ui("s · Moyenne vidéo")} `+(m.metric?fmt(m.avg*m.metric)+' m/s':fmt(m.avg,0)+' px/s')+(v?' · '+labelFor(tracker(A))+' '+[v.avg?fmt(v.avg,3)+' m/s':'',v.peak?lang('pic ','peak ')+fmt(v.peak,3)+' m/s':''].filter(Boolean).join(' · '):''),'');
   const approx=velocityEstimate(A.state,A.info,A.meta,r),profile=profileEstimate(A.state,A.info,A.meta,r);
   if(approx)lines.push(`${ui("Estimation")} `+release+` ${ui("selon")} `+approx.n+` ${ui("autres montées ·")} `+fmt(approx.avg,3)+` ${ui("m/s · Avec la seule échelle de la série")} `+fmt(approx.rawAvg,3)+` ${ui("m/s · Décalage")} `+fmt(approx.shift,3)+` ${ui("s · Pic estimé")} `+fmt(approx.peak,3)+` ${ui("m/s · Pic RepOne")} `+fmt(v?.peak)+' m/s','');
   const d=intervalCheck(A.state,A.info,A.meta,r,approx);
@@ -1352,6 +1346,24 @@ function previewAt(p,frame){
    position(A,frameAt(A.info.pts,lo));syncFollowers(true);
    return play({p,lo:sec(A),hi,rate:.25,frame});
 }
+async function updateDevice(previous,source){
+ if(previous!==source)await api('tracker',{previous,source});
+ pendingSensor=false;
+ await refresh();
+ await Promise.all(screens().map(async pane=>{
+  const item=await api('measurements/'+pane.meta.id,{sha:pane.info.sha});
+  pane.meta=item;pane.plotReference=null;
+ }));
+ close();
+ if(A){switchTab('measures');updateHeaders()}
+ message(lang('Vélocité · ','Velocity · ')+labelFor(source));
+}
+async function linkDevice(p,data){
+ const ext=await api('linktracker/'+p.meta.id,data);
+ for(const v of screens())if(v.meta.id===p.meta.id&&v.info.sha===p.info.sha)v.meta.external=ext;
+ close();switchTab('measures');
+ message(labelFor(data.source)+' · '+data.values.length+lang(' mesures associées',' linked readings'));
+}
 async function handle(actName,d){
  const p=d.slot?pane(d.slot):chosen();
  if(actName==='close')return close();
@@ -1360,6 +1372,11 @@ async function handle(actName,d){
  if(dirty)return;
  if(actName==='validation'||actName.startsWith('study-'))return studies.action(actName,d);
  switch(actName){
+ case 'devices':return settings(device,{openModal,update:updateDevice,problem});
+ case 'device-import':
+  if(!p||concealed(p.meta))return;
+  if(tracker(p)==='repone')return studies.action('study-import',{direct:true});
+  return wizard(p,{openModal,esc,link:linkDevice,problem,download});
  case 'series':{
   if(!p||!p.state.segments.length)return message(lang('Ouvre une série et définis une répétition.','Open a set and mark a rep.'));
   if(adding)return message(lang('Termine le repère en cours.','Finish the current marker.'));

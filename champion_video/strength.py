@@ -74,6 +74,13 @@ def record(server, meta, info):
         means = [r.get("avg") for r in selected["values"]]
         if all(type(x) in (int, float) and .02 < x < 3 for x in means):
             row.update(sensor=selected["id"], repone=means)
+    from . import trackers
+    for device in sorted(trackers.EXTERNAL):
+        link = trackers.available(server, meta, info, device)
+        if link and link.get("markers") == trackers.boundaries(state):
+            values = [item.get("avg") for item in link["values"]]
+            if len(values) == len(segments) and all(type(v) in (int, float) and .02 < v < 3 for v in values):
+                row[device] = values
     video = video_means(info, state, segments)
     if video:
         row["video"] = video
@@ -118,7 +125,15 @@ def history(server):
                     rows.append(dict(row, offline=True))
             except (ValueError, KeyError, TypeError, OSError):
                 errors += 1
-    return dict(rows=rows, storage=storage, hidden=hidden, errors=errors, profile=settings(server))
+    from . import trackers
+    device = trackers.selected(server)
+    for row in rows:
+        for source in trackers.EXTERNAL | {"repone"}:
+            if source != device:
+                row.pop(source, None)
+        if device != "repone":
+            row.pop("sensor", None)
+    return dict(rows=rows, tracker=device, storage=storage, hidden=hidden, errors=errors, profile=settings(server))
 
 
 def archive(server, data, progress):

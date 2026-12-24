@@ -1,21 +1,21 @@
 # Vérifier le téléchargement · Verify the download
 
-La V20.0.0 est distribuée **sans signature Windows Authenticode**. Garde les protections de Windows actives. Si l’origine du fichier reste incertaine, ne le lance pas.
+La V21.0.0 est distribuée **sans signature Windows Authenticode**. Garde les protections de Windows actives. Si l’origine du fichier reste incertaine, ne le lance pas.
 
 ## Vérifier le ZIP avant installation
 
-1. Télécharge le ZIP et son fichier `.zip.sha256` depuis [la version officielle](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v20.0.0).
+1. Télécharge le ZIP et son fichier `.zip.sha256` depuis [la version officielle](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v21.0.0).
 2. Dans PowerShell, depuis le dossier contenant les deux fichiers, exécute la commande suivante.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Cadeau-de-Noel-Atelier-Video-M1-20.0.0.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Cadeau-de-Noel-Atelier-Video-M1-21.0.0.zip
 ```
 
 Compare la totalité des 64 caractères avec l’empreinte publiée. Pour l’EXE et les sources, les valeurs figurent dans `SHA256SUMS.txt`. Une empreinte permet de contrôler le contenu reçu. Pour vérifier aussi le dépôt et le processus de construction avec [GitHub CLI](https://cli.github.com/), utilise les commandes ci-dessous.
 
 ```powershell
-gh attestation verify .\Cadeau-de-Noel-Atelier-Video-M1-20.0.0.zip --repo pierremarcgervais-gif/atelier-video-m1-powerlifting --signer-workflow pierremarcgervais-gif/atelier-video-m1-powerlifting/.github/workflows/windows.yml
-gh attestation verify .\Atelier-Video-M1-20.0.0-Windows-x64.exe --repo pierremarcgervais-gif/atelier-video-m1-powerlifting --signer-workflow pierremarcgervais-gif/atelier-video-m1-powerlifting/.github/workflows/windows.yml
+gh attestation verify .\Cadeau-de-Noel-Atelier-Video-M1-21.0.0.zip --repo pierremarcgervais-gif/atelier-video-m1-powerlifting --signer-workflow pierremarcgervais-gif/atelier-video-m1-powerlifting/.github/workflows/windows.yml
+gh attestation verify .\Atelier-Video-M1-21.0.0-Windows-x64.exe --repo pierremarcgervais-gif/atelier-video-m1-powerlifting --signer-workflow pierremarcgervais-gif/atelier-video-m1-powerlifting/.github/workflows/windows.yml
 ```
 
 En cas d’échec, vérifie la version et les informations de publication avant de poursuivre. [Fonctionnement des attestations GitHub](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations).

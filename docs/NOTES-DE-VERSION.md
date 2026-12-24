@@ -1,4 +1,12 @@
-# Atelier vidéo M1 · 20.0.0
+# Atelier vidéo M1 · 21.0.0
+
+## V21 · Zoom et capteurs
+
+- Fais glisser la vidéo agrandie et utilise la molette avec Maj ou Ctrl. Reviens au centre ou au cadre entier dans chaque vue.
+- Choisis Vidéo seule, RepOne, Vitruve, GymAware, STANCE ou Autre capteur. Le réglage reste sur le PC.
+- Associe un tableau par répétition ou des valeurs saisies à la main. Les colonnes, les unités, l’ordre et le nombre de répétitions sont vérifiables avant l’enregistrement.
+- Retrouve les mesures dans Mesures, Studio, Performance et les exports. Les moyennes des différents profils restent séparées. Le calcul historique étalonné sur RepOne est inchangé.
+- Sauvegarde ton profil dans Validation avant la mise à jour. L’installateur Windows est non signé. La distribution officielle reste gratuite sur GitHub.
 
 ## Studio de série
 
@@ -17,7 +25,9 @@ La V20.0.0 regroupe ces étapes locales dans une seule version publique. La vers
 
 ## English
 
-The new Set studio compares bar positions at a shared elapsed time, breaks down each ascent by height quarter and separates video from sensor values. Review cue timing, open a slow-motion alert or use the three-frame strip. Export a video-free PNG. The Windows installer is unsigned. Back up your profile before updating.
+V21 adds per-view panning and pointer-centered zoom. Choose Video only or your tracker. Use the native RepOne CSV or map per-rep files, paste a table or enter speeds for other devices. Check units and rep order before linking. Sources are kept separate.
+
+The Set studio compares bar positions at a shared elapsed time, breaks down each ascent by height quarter and separates video from sensor values. Review cue timing, open a slow-motion alert or use the three-frame strip. Export a video-free PNG. The Windows installer is unsigned. Back up your profile before updating.
 
 ## Depuis la V3
 

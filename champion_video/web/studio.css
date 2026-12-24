@@ -264,3 +264,48 @@ dialog:has(.setReview){width:min(970px,96vw);max-width:96vw}
 .srCursor input{flex:1;min-width:130px;accent-color:var(--a)}
 .titleRow .right{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:690px){.titleRow .right{justify-content:start}}
+
+#screens:not(.drawing) .pannable canvas{cursor:grab}
+#screens:not(.drawing) .pannable canvas.moving{cursor:grabbing}
+.panBar{display:flex;align-items:center;gap:2px;position:absolute;top:52px;right:10px;z-index:3;background:#10151df2;border:1px solid #ffffff28;padding:3px;border-radius:10px;box-shadow:0 4px 18px #0004}
+.panBar button{font-size:15px;height:30px;min-width:30px;padding:3px 7px;background:transparent;border-color:transparent;justify-content:center}
+.panBar button:hover{background:#2b343b;border-color:#adc869}
+.panBar output{font:600 12px var(--mono);color:var(--a);padding:0 6px}
+.drawing .panBar{display:none}
+@media(max-width:1050px){.triple .panBar{right:3px;top:42px;gap:0}.triple .panBar button{padding:3px;min-width:25px}}
+
+/* Velocity tracker setup and per-rep import */
+.deviceBar,.deviceHelp,.vbtRead{background:#17242b;border:1px solid #344c59;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.deviceBar{margin-bottom:14px;padding:10px}
+.deviceBar b{color:var(--b);font-size:13px}
+.deviceBar .spread{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.deviceBar p{margin:7px 0;color:#c2cfd7;font-size:12px}
+.deviceBar>button{width:100%;margin-top:7px}
+.vbt{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.vbt p{margin:0;line-height:1.55;color:#b9c7d1}
+.vbt p.amber{color:#ffce77;margin-top:10px}
+.vbt textarea{margin-top:6px;min-height:84px;font:13px/1.5 var(--mono);white-space:pre;overflow:auto}
+.deviceChoices,.vbtMap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.deviceChoices label,.vbtCheck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:13px;cursor:pointer}
+.deviceChoices label{padding:14px 10px;border-radius:9px;border:1px solid var(--stroke);background:#151b22}
+.deviceChoices label:has(:checked),.vbtModes [aria-pressed=true]{border-color:var(--a);color:var(--a);background:#253321}
+.deviceChoices label:hover{border-color:#a1afba}
+.vbt input[type=radio],.vbt input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--a);flex-shrink:0}
+.deviceHelp{color:#ceeaff;font-size:13px;line-height:1.45}
+.vbtModes{display:flex;gap:6px}
+.vbtModes button{flex:1;justify-content:center}
+.vbtFile input{padding:10px;border:1px dashed #577181}
+.vbtFile input::file-selector-button{margin-right:10px;background:#2b404b;color:white;padding:7px 12px;border:0;border-radius:5px;cursor:pointer}
+.vbtMap label,.vbtMap select,#vbtSet{min-width:0;text-overflow:ellipsis}
+#vbtMapArea>.vbtMap{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:10px}
+#vbtSets{margin-top:12px}
+#vbtSets select{border-color:#6793aa}
+.vbtScroll{max-height:196px;overflow:auto;margin:10px 0}
+.vbtScroll table{width:100%;font:13px var(--mono);text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}
+.vbtScroll :is(td,th){padding:6px 10px;text-align:right;border-bottom:1px solid var(--stroke)}
+.vbtScroll :is(td,th):first-child{text-align:left}
+.vbtScroll th{position:sticky;top:0;background:#17242b;color:var(--b)}
+.vbtCheck{margin:16px 0}
+#vbtLink{width:100%;justify-content:center}
+#vbtMapArea:empty,#vbtPreview:empty{display:none}
+@media(max-width:620px){.deviceChoices,.vbtMap{grid-template-columns:repeat(2,minmax(0,1fr))}.deviceChoices label{padding:10px 6px;gap:5px}}

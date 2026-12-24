@@ -34,10 +34,11 @@ function plot(pts,unit,type,line){
   ${pts.map(p=>`<circle cx="${x(p.x)}" cy="${y(p.y)}" r="4.7" stroke="#14191e" stroke-width="1.8" fill="${color}"><title>${axis(p.x)} · ${vel?speed(p.y)+' m/s':num(p.y)+' '+unit}</title></circle>`).join('')}
   ${(min===max?[min]:[min,max]).map(v=>`<text x="${x(v)}" y="161" text-anchor="middle">${axis(v)}</text>`).join('')}</svg>`;
 }
+import {labelFor} from './tracker.js';
 export async function performanceView(ctx){
  const {api,job,openModal,esc,opt,btn,message,problem,refresh,all,screens,chosen}=ctx;
  const data=await api('strength');
- let profileData=data.profile,unit=profileData.unit,tab='profile',sample=false,source='repone';
+ let profileData=data.profile,unit=profileData.unit,tab='profile',sample=false,source=data.tracker==='none'?'video':data.tracker||'repone';
  let lift=lifts.includes(chosen?.lift)?chosen.lift:'squat',key=chosen?variant(chosen):'',context='',focus=chosen?.id;
  const open=new Set(screens.map(p=>p.meta.id));
  const app=()=>$('#perf');
@@ -67,7 +68,7 @@ export async function performanceView(ctx){
   <div>${lifts.map(k=>radio('lift',k,names[k],k===lift)).join('')}</div>
   <select aria-label="${l('Variante','Variation')}" id="perfVariant">${ordered.map(([k,name])=>opt(k,name,k===key)).join('')||opt('',l('Aucune variante','No variation'),true)}</select>
   <select id="perfContext" aria-label="${l('Contexte','Context')}">${option('',l('Tout contexte','All contexts'),context)}${option('training',l('Entraînement','Training'),context)}${option('meet',l('Compétition','Meet'),context)}</select>
-  <select id="perfSource" aria-label="Source">${option('repone','RepOne',source)}${option('video',l('Vidéo calibrée','Calibrated video'),source)}</select>
+  <select id="perfSource" aria-label="Source">${sample?option('repone','RepOne',source):data.tracker!=='none'?option(data.tracker||'repone',labelFor(data.tracker),source):''}${option('video',l('Vidéo calibrée','Calibrated video'),source)}</select>
   <select id="perfUnit" aria-label="${l('Unité','Unit')}">${option('kg','kg',unit)}${option('lb','lb',unit)}</select></div>
   ${!rs.length?`<p class="sampleBar">${l('Ajoute une vidéo et saisis la date, la charge, les répétitions et ton RPE dans la fiche de série. Tu peux aussi explorer un exemple.','Add a video and enter the date, load, reps and your RPE in the set details. You can also explore an example.')}</p>`:''}
   <div class="statLine">
@@ -93,7 +94,7 @@ export async function performanceView(ctx){
    <div class="past"><table><thead><tr>${[l('Séance','Session'),l('Charge','Load')+' · '+unit,'RPE','e1RM',l('1re','First')+' m/s',l('Dern.','Last')+' m/s',l('Perte','Loss'),''].map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${rs.map((r,i)=>`<tr><td><button class="quiet" data-row="${i}">${esc(r.date)}</button></td><td>${num(r.load)} × ${r.reps}</td><td>${num(r.rpe)}</td><td>${num(r.range?.[1])}</td><td>${speed(r.first)}</td><td>${speed(r.last)}</td><td>${r.loss==null?'—':num(r.loss)+' %'}</td><td>${r.offline?l('Archivée','Archived'):sample?'':btn('open',l('Revoir','Review')+' ↗',`data-id="${esc(r.id)}" data-slot="A"`,'quiet')}</td></tr>`).join('')}</tbody></table></div></article>
   <details id="methods"><summary>${l('Comprendre les estimations et leurs limites','How estimates work and when they stop')}</summary>
   <p>${l('Charge × [1 + 3 % × (répétitions − 1 + 10 − RPE)]. La plage teste 2 à 4 %, sans valeur de probabilité. RPE 5 à 10, jusqu’à 10 répétitions et 12 avec la réserve. La charge calculée inverse cette relation. Ces scénarios ne prescrivent pas une séance.','Load × [1 + 3% × (reps − 1 + 10 − RPE)]. The range tests 2 to 4% and has no probability attached. RPE 5–10, up to 10 reps and 12 with reserve. The load calculator inverts this relation. These scenarios are not a training plan.')}</p>
-  <p>${l('La première répétition donne la vitesse concentrique moyenne par charge. La perte compare la dernière à la plus rapide. La vidéo demande une échelle et des répétitions confirmées complètes. RepOne demande une série unique ou choisie. Une courbe par source et variante, pour un seul athlète.','First-rep mean concentric velocity by load. Loss compares the last rep with the fastest one. Video needs calibration and confirmed complete reps. RepOne needs a unique or selected set. One curve per source and variation, for one athlete.')}</p>
+  <p>${l('La première répétition donne la vitesse concentrique moyenne par charge. La perte compare la dernière à la plus rapide. La vidéo demande une échelle et des répétitions confirmées complètes. Un capteur exige une série associée. Une courbe par source et variante, pour un seul athlète.','First-rep mean concentric velocity by load. Loss compares the last rep with the fastest one. Video needs calibration and confirmed complete reps. A tracker needs a linked set. One curve per source and variation, for one athlete.')}</p>
   <p>${l('Le modèle de vitesse utilise les pentes médianes. Le 1RM demande une vitesse personnelle sur deux jours avec un single @10 et reste à ±10 % de la charge la plus lourde. Erreur absolue médiane en retirant un jour à la fois','The velocity model uses median slopes. A 1RM needs personal single @10 speeds on two days and stays within 10% of the heaviest load. Median absolute error leaving one day out')} · ${fit.error==null?'—':num(fit.error)+' '+unit} (n = ${fit.n}).</p>
   <p>${filtered.length-rs.length} ${l('séries incomplètes dans ce filtre','incomplete sets in this view')} · ${sample?0:data.hidden} ${l('masquées pour validation','held for validation')} · ${sample?0:data.errors} ${l('fichiers à vérifier','files to check')}</p></details>`;
   function calc(){
@@ -197,7 +198,7 @@ export async function performanceView(ctx){
   const {choice,value}=b.dataset;
   if(choice==='lift'){lift=value;key=''}
   if(choice==='tab'){tab=value;sample=false}
-  if(choice==='sample'){sample=!sample;context='';source='repone';focus='';key=sample?'':variant(chosen||{})}
+  if(choice==='sample'){sample=!sample;context='';source=sample?'repone':data.tracker==='none'?'video':data.tracker||'repone';focus='';key=sample?'':variant(chosen||{})}
   paint();
  };
  paint();

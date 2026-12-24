@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Studio is a read-only view. No writes to labels, tracking, the trial or the sensor.
 import {language,formatNumber as fmt} from './language.js';
-import {kept,summary,sensorRep,frameAt,seekTime} from './metrics.js';
+import {kept,summary,frameAt,seekTime} from './metrics.js';
 import {assess,textLight} from './referee.js';
 import {card,checks} from './platform.js';
+import {reading,tracker,labelFor} from './tracker.js';
 import {concealed} from './validation.js';
 const l=(fr,en)=>language()==='en'?en:fr;
 const finite=Number.isFinite;
@@ -209,13 +210,15 @@ export function velocityRows(p){
  return p.state.segments.map((r,i)=>{
   const a=inspectTrack(p,r),m=a.good?summary(p.state,p.info,r):null;
   const video=sample('video',m?.avg*m?.metric);
-  const sensor=sample('sensor',trial?null:sensorRep(p.state,p.meta,r)?.avg);
+  const sensor=sample('sensor',trial?null:reading(p,r)?.avg);
   const delta=video&&sensor?video.v-sensor.v:null;
   return {i,video,sensor,delta};
  });
 }
 function speeds({p}){
  const rows=velocityRows(p);
+ if(tracker(p)==='none')return `<h3>${labelFor('none')}</h3><p>${l('Calibre une longueur dans Mesures pour obtenir des m/s. La perte est relative à la meilleure montée jusque-là.','Calibrate a length in Measurements to get m/s. Loss is relative to the fastest ascent so far.')}</p>
+ <div class="srRows">${rows.map(({i,video})=>`<div class="srRow">${jumpBtn(i,p.state.segments[i].push,rep(i))}<span>${fmt(video?.v,3)} m/s</span><span>${l('Perte','Loss')} · ${fmt(video?.loss,1)} %</span></div>`).join('')}</div>`;
  const pairs=rows.filter(q=>finite(q.delta));
  const bias=pairs.reduce((s,q)=>s+q.delta,0)/pairs.length;
  const mae=pairs.reduce((s,q)=>s+Math.abs(q.delta),0)/pairs.length;
@@ -223,9 +226,9 @@ function speeds({p}){
  return `<h3>${l('Vitesse moyenne et perte','Mean speed and loss')}</h3>
  <p>${l('La perte compare chaque vitesse au meilleur résultat atteint jusque-là dans la même colonne. La vidéo utilise le déplacement mesuré et une échelle connue.','Loss compares each speed to the best so far in its column. Video uses measured displacement and a known scale.')}</p>
  <div class="srLine">${stat(l('Paires','Pairs'),pairs.length)}${stat(l('Vidéo − capteur','Video − sensor'),signed(bias,3)+' m/s')}${stat(l('Écart absolu moyen','Mean absolute difference'),fmt(mae,3)+' m/s')}</div>
- <div class="srTable"><table><thead><tr><th>Rep</th><th>${l('Vidéo','Video')} · m/s</th><th>RepOne · m/s</th><th>Δ m/s</th></tr></thead><tbody>
+ <div class="srTable"><table><thead><tr><th>Rep</th><th>${l('Vidéo','Video')} · m/s</th><th>${labelFor(tracker(p))} · m/s</th><th>Δ m/s</th></tr></thead><tbody>
  ${rows.map(({i,video,sensor,delta})=>`<tr><td>${jumpBtn(i,p.state.segments[i].push,rep(i))}</td><td>${cell(video)}</td><td>${cell(sensor)}</td><td>${signed(delta,3)}</td></tr>`).join('')}</tbody></table></div>
- <p class="srHint">${concealed(p.meta)?l('Essai à l’aveugle. Les données du capteur restent masquées.','Blind trial. Sensor data is hidden.'):l('Dans Mesures, vérifie l’échelle et la série RepOne. Un nombre de répétitions différent empêche le jumelage. Les limites de montée peuvent différer entre les deux sources.','In Measurements, check calibration and the RepOne set. Counts must match. Ascent boundaries may differ between sources.')}</p>`;
+ <p class="srHint">${concealed(p.meta)?l('Essai à l’aveugle. Les données du capteur restent masquées.','Blind trial. Sensor data is hidden.'):l('Dans Mesures, vérifie l’échelle et la série du capteur. Un nombre de répétitions différent empêche le jumelage. Les limites de montée peuvent différer entre les deux sources.','In Measurements, check calibration and the tracker set. Counts must match. Ascent boundaries may differ between sources.')}</p>`;
 }
 
 export function signalsFor(p,r){

@@ -2,6 +2,20 @@
 
 [English summary](#english-summary)
 
+## Exporter les vitesses
+
+- [Vitruve Athlete](https://support.vitruve.fit/how-to-export-the-training-history-1) propose un CSV par exercice et par journée. [Vitruve Teams](https://support.vitruve.fit/export-training-history-vitruve-teams) propose CSV ou Excel selon la formule.
+- Dans [GymAware Cloud](https://gymaware.zendesk.com/hc/en-us/articles/115001477352-Exporting-data-from-the-GymAware-Cloud), sélectionne les séries de la séance et les mesures à exporter par répétition.
+- La [FAQ de STANCE](https://stancefitness.co/pages/faq-frequently-asked-questions) indique que l’export est prévu pour 2027. La saisie rapide permet déjà d’utiliser les valeurs affichées dans l’application.
+
+Le lecteur générique fonctionne localement. Il ne se connecte à aucun compte de capteur. Les exemples de tableaux tiers utilisés pour les tests sont synthétiques. Vérifie les en-têtes proposés, notamment si ton logiciel change de version. Pour un fichier XLS ou un rapport par série, copie les valeurs individuelles et les en-têtes depuis le tableur. Une moyenne de série seule ne permet pas de retrouver les vitesses individuelles.
+
+1. Choisis un tableau d’au plus 8 Mo et 20 000 lignes. Les CSV peuvent utiliser la virgule, le point-virgule ou la tabulation. Dans un classeur XLSX, choisis une feuille visible. Remplace les formules par leurs valeurs avant l’import.
+2. Choisis la ligne d’en-tête et vérifie les colonnes. Chaque ligne doit décrire une répétition. Les numéros individuels doivent se suivre à partir de 0 ou 1. Sans numéros, l’ordre des lignes fait foi. Si les séries ne sont pas identifiables, colle une seule série à la fois.
+3. Vérifie que la vitesse correspond à la moyenne concentrique ou au pic. L’unité choisie s’applique aux deux colonnes. Le lecteur convertit m/s, cm/s, mm/s, ft/s et km/h en m/s. La vitesse moyenne propulsive mesure une phase différente.
+4. Sépare les athlètes, séances, charges, exercices et séries dans l’aperçu. Vérifie le nombre et l’ordre des répétitions, puis confirme. L’atelier conserve les valeurs liées, les repères et l’identité de la vidéo. Le tableau d’origine et les autres lignes restent hors de la bibliothèque. Le CSV natif RepOne suit son propre processus local.
+5. Une modification du mouvement, des bornes de montée ou de la fiche peut suspendre l’association. Vérifie avant de remplacer les mesures. Un capteur et la vidéo peuvent découper la montée différemment. Leurs écarts ne prouvent pas à eux seuls une erreur de mesure.
+
 ## Studio de série
 
 Les courbes représentent le centre du disque suivi dans l’image. La poussée est l’origine. Chaque montée est divisée par sa hauteur verticale et les deux axes utilisent la même échelle. À un instant donné, le point suit l’image disponible la plus proche. La courbe terminée n’est pas extrapolée. La largeur est l’écart horizontal extrême. La dérive est la différence entre les extrémités.
@@ -68,6 +82,8 @@ Les comparaisons s’appuient sur les fonctions décrites par [Stance](https://s
 Les différences entre athlètes et mouvements justifient un profil individuel. Voir [Helms et coll. sur le RPE et la vitesse des trois mouvements](https://pubmed.ncbi.nlm.nih.gov/27243918/) et [la revue des prédictions de 1RM par la relation charge-vitesse](https://pubmed.ncbi.nlm.nih.gov/37493929/). Ces publications ne valident pas les coefficients de cette application.
 
 ## English summary
+
+Use per-rep CSV, TSV or XLSX with headers, up to 8 MB and 20,000 rows. Paste the values of spreadsheet formulas. Map a mean concentric velocity or peak column and check the units. Choose one set. Rep numbers start at zero or one. Without rep numbers, file order is used. Each retained ascent needs one reading. Propulsive velocity and set summaries cannot stand in for per-rep means. External tracker profiles use a configurable table reader tested with synthetic examples. RepOne retains its native import. Only confirmed readings and their video association are saved for other devices.
 
 Select a single athlete, lift, variation and source. Video means require calibration and confirmed reps. RepOne sets must be uniquely matched or selected. The effort calculator uses load × [1 + 0.03 × (reps − 1 + 10 − RPE)]. A 2–4% range shows sensitivity to that assumption. The load curve uses median first-rep velocities and median pairwise slopes. At least four loads across three days are required. A velocity-based 1RM also needs rated maximal singles on two days. RPE comparison uses last-rep velocity and prior days only, after your rating. Missing estimates are intentional.
 

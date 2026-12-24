@@ -1,4 +1,4 @@
-# Atelier vidéo M1 · 20.0.0
+# Atelier vidéo M1 · 21.0.0
 
 Un outil gratuit pour analyser localement des séries de squat, de bench press et de deadlift sur PC Windows x64. Aucun compte requis. Les mesures et les notes restent dans ton installation personnelle.
 
@@ -12,7 +12,7 @@ Ouvre la simulation depuis la bibliothèque. Dans **Studio → Trajectoires**, c
 - **Loupe** montre trois images de ta vidéo autour du repère. **Suivi** indique les ruptures qui empêchent la comparaison.
 - **Partager** crée une carte PNG carrée, verticale ou portrait. Seuls les tracés, le mouvement, les durées et les numéros des répétitions sont dessinés. Les autres outils d’export peuvent contenir des images et des renseignements personnels.
 
-## Revoir un essai en 20.0
+## Revoir un essai en 21.0
 
 1. Dans **Menu → Essayer les feux IPF**, change de mouvement, puis simule une perte du suivi. Cette démonstration n’ouvre aucun fichier personnel.
 2. Choisis une vidéo, sa variante, son contexte et sa charge. Vérifie la répétition et le tracé. L’onglet **IPF** repère les risques possibles. Clique sur un motif, revois le passage à 0,25× et prépare une note.
@@ -23,9 +23,30 @@ Ouvre la simulation depuis la bibliothèque. Dans **Studio → Trajectoires**, c
 
 L’aide IPF est expérimentale. Rouge indique un risque, ambre un point à vérifier et gris des critères ouverts. Le blanc exige ta revue complète. L’absence d’alerte ne garantit pas la conformité. La précision sportive reste à établir indépendamment.
 
+## Déplacer le zoom
+
+Double-clique sur le disque ou sur une articulation. Maintiens le bouton gauche et fais glisser l’image, même pendant la lecture. **Maj ou Ctrl + molette** ajuste le zoom autour du pointeur. En haut de la vue, **◎** recentre et **1×** rétablit le cadre entier. Chaque vidéo a son propre cadrage. Termine ton tracé ou appuie sur **Échap** pour reprendre le déplacement.
+
+## Avec ou sans capteur
+
+Dans **Menu → Paramètres · Capteur de vélocité**, choisis ta source. Une nouvelle installation démarre en **Vidéo seule**. Les bibliothèques avec des données RepOne gardent RepOne par défaut.
+
+| Source | Dans Mesures |
+| --- | --- |
+| Vidéo seule | Calibre une longueur connue dans le plan de la barre pour obtenir des m/s. |
+| RepOne | Importe le CSV par répétition et choisis la série filmée si plusieurs correspondent. |
+| Vitruve, GymAware ou autre capteur | Ouvre **Associer des vitesses**. Choisis un fichier CSV, TSV ou XLSX, colle des cellules avec en-têtes ou utilise **Saisie rapide**. |
+| STANCE | Entre les vitesses dans l’ordre avec **Saisie rapide**. Par exemple, pour trois répétitions, écris `0,48 0,43 0,37`. |
+
+Vérifie les répétitions de la vidéo. Dans l’aperçu, choisis la feuille, les colonnes, l’unité et la **série filmée**. Vérifie chaque ligne avant de confirmer. L’atelier garde une association par vidéo et par profil de capteur. Seules les moyennes concentriques alimentent les tendances. Un pic ou une vitesse propulsive ne remplace pas une moyenne.
+
+**Modèle CSV** fournit les en-têtes et une ligne par répétition. Tu peux laisser vide une colonne de vitesse entière. Un fichier doit rester sous 8 Mo et contenir au plus 20 000 lignes. Pour un autre format, colle seulement les lignes d’une série et leurs en-têtes. Les formules Excel ne sont pas calculées. Copie les valeurs.
+
+Si les repères de montée changent, vérifie puis associe de nouveau les mesures. Un changement de source conserve les associations et les notes existantes. Le profil **Autre capteur** est prévu pour un seul appareil. Les sauvegardes privées comprennent le réglage et les mesures confirmées.
+
 ## Premiers pas
 
-Choisis **English** ou **Français**. La visite guidée présente six étapes. Retrouve-la dans **Menu** avec l’aide, les nouveautés, les crédits et la licence.
+Choisis **English** ou **Français**. La visite guidée présente huit étapes. Retrouve-la dans **Menu** avec l’aide, les nouveautés, les crédits et la licence.
 
 - **Décrire la série** indique la date, la charge, le nombre de répétitions, ta perception de l’effort (RPE), la variante et le contexte. Le nom pour RepOne reste indépendant de la variante. Garde une bibliothèque par athlète.
 - **Performance** réunit le profil charge-vitesse, la tendance du maximum estimé et les records et cibles. Essaie le calculateur RPE même sans historique. La plage teste des coefficients de 2 à 4 % par répétition et point de réserve. Vérifie les limites dans « Comprendre les estimations ». Il s’agit de scénarios, sans modification du programme.
@@ -144,9 +165,9 @@ Pour reconstruire depuis l’archive de sources sous Windows x64, utilise Python
 ```powershell
 python -m champion_video.install
 python -m unittest discover -s tests -p "test_atelier*.py"
-node --test tests/video_metrics.mjs tests/video_studio.mjs tests/video_review.mjs
+node --test tests/video_metrics.mjs tests/video_studio.mjs tests/video_review.mjs tests/video_devices.mjs
 python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/20.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/21.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

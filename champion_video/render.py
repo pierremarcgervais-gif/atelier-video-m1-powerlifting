@@ -209,14 +209,15 @@ def coach_package(server, key, data, progress):
         end = min([pts[-1], hi+.7] + [pts[r["start"]] for r in others if r["start"] >= seg["top"]])
         check(start < end)
         clips.append((label, dict(spec, offset=0), start, end))
-        row = matched_sensor(state, display(server,meta), index)[1]
+        from .trackers import for_rep
+        selection, row = for_rep(server, display(server,meta), info, state, index)
         context = [label, meta.get("date") or "", state["lift"], f"R{index+1}"]
         if meta.get("weight"):
             context.append(f"{meta['weight']:g} {meta['unit']}")
         if meta.get("rpe") is not None:
             context.append(f"RPE {meta['rpe']}")
         if row and row.get("avg") is not None:
-            context.append(f"RepOne {row['avg']:.2f} m/s")
+            context.append(f"{selection.get('label', 'RepOne')} {row['avg']:.2f} m/s")
         lines.append(" · ".join(x for x in context if x))
     folder = server.cache/"exports"
     folder.mkdir(exist_ok=True, parents=True)

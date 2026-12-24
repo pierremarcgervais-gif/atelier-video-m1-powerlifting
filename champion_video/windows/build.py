@@ -11,8 +11,8 @@ import zipfile
 WIN=Path(__file__).resolve().parent
 SRC=WIN.parent
 ROOT=SRC.parent
-VERSION="20.0.0"
-FILES=["web/review.js",'web/auto-pose.js', 'web/referee.js', 'web/cues.js', 'web/attempts.js', 'web/angles.js', 'web/study.js', 'listening.py', 'ipf_study.py', 'strength.py','web/strength.js','web/performance.js','web/platform.js','web/guide.js','web/studio.css','web/language.js','web/english.js',
+VERSION="21.0.0"
+FILES=["web/pan.js","web/tracker.js","trackers.py","tracker_table.py","web/review.js",'web/auto-pose.js', 'web/referee.js', 'web/cues.js', 'web/attempts.js', 'web/angles.js', 'web/study.js', 'listening.py', 'ipf_study.py', 'strength.py','web/strength.js','web/performance.js','web/platform.js','web/guide.js','web/studio.css','web/language.js','web/english.js',
        "__init__.py","__main__.py","media.py","motion.py","automatic.py","calibration.py","library.py","imports.py",
        "notebook.py","install.py","server.py","bootstrap.py","render.py","demo.py",
        "web/index.html","web/app.js","web/metrics.js","web/passages.js","web/passages-view.js","web/precision.js","web/model.js","web/validation.js","web/benchmarks.js","validation.py","repone.py","snapshots.py","web/reliability.js","web/app.css"]
@@ -29,7 +29,7 @@ SOURCE.update({name:ROOT/name for name in ["LICENSE","ENGAGEMENT.md","TIERS.md",
               ".gitignore",".gitattributes",".github/workflows/windows.yml","docs/SIGNATURE.md",".github/ISSUE_TEMPLATE/idee.md",".github/ISSUE_TEMPLATE/probleme.md"]})
 SOURCE["docs/Disque.mp4"]=ROOT/"docs/Disque.mp4"
 SOURCE.update({"docs/"+name:path for name,path in DOCS.items()})
-SOURCE.update({"tests/"+name:ROOT/"tests"/name for name in ["test_atelier_video.py","video_metrics.mjs","video_studio.mjs","test_atelier_studio.py","video_review.mjs"]})
+SOURCE.update({"tests/"+name:ROOT/"tests"/name for name in ["test_atelier_video.py","video_metrics.mjs","video_studio.mjs","test_atelier_studio.py","video_review.mjs","video_devices.mjs","test_atelier_devices.py"]})
 OUT=ROOT/"dist"/"Atelier-Video"/VERSION
 BASE="Atelier-Video-M1-"+VERSION
 DISALLOWED=[str(ROOT.resolve()),str(Path.home()),Path.home().as_posix()]

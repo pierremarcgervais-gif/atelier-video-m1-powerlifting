@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from . import CACHE, PRIVATE, ROOT
 from .library import catalog, project_mode
-from . import validation, repone, snapshots, strength
+from . import validation, repone, snapshots, strength, trackers
 from .imports import describe, receive
 from .demo import simulate
 from .render import render, coach_package
@@ -42,6 +42,8 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/angles.js": ("angles.js", "text/javascript"),
           "/study.js": ("study.js", "text/javascript"),
           "/review.js": ("review.js", "text/javascript"),
+          "/pan.js": ("pan.js", "text/javascript"),
+          "/tracker.js": ("tracker.js", "text/javascript"),
           "/referee.js": ("referee.js", "text/javascript"),
           "/studio.css": ("studio.css", "text/css"),
           "/english.js": ("english.js", "text/javascript"),
@@ -120,8 +122,11 @@ class Workshop(ThreadingHTTPServer):
             raise Conflict("La source a changé. Rouvre la vidéo.")
         return info, meta
 
-    def with_profile(self, meta):
-        meta = validation.display(self, meta)
+    def with_profile(self, meta, info=None):
+        source = trackers.selected(self)
+        meta = trackers.present(self, validation.display(self, meta, info=info), source, info)
+        if source != "repone":
+            return meta
         if meta.get("trial") in ("blind","sealed"):
             return meta
         # Project mode represents one athlete. Shared imports have no athlete ID.
@@ -141,7 +146,7 @@ class Workshop(ThreadingHTTPServer):
         meta["ready"] = True
         if meta.get("factSha") != info["sha"]:
             meta["fact"] = None
-        return dict(info=info, state=state, pose=pose, meta=self.with_profile(meta),
+        return dict(info=info, state=state, pose=pose, meta=self.with_profile(meta, info),
                     scanned=cached(folder, info, state["lift"]) is not None)
 
     def run(self, kind, key, data, update):
@@ -312,6 +317,11 @@ class Handler(BaseHTTPRequestHandler):
         srv.last_seen = time.monotonic()
         if post:
             length = int(self.headers.get("Content-Length", -1))
+            if path == "/api/tracker-table":
+                if not 0 < length <= 8*1024*1024:
+                    return self.respond({"error": "tableSize"}, 413)
+                from .tracker_table import table
+                return self.respond(table(self.rfile.read(length), self.headers.get("X-Sheet", "0")))
             if path == "/api/repone":
                 if not 0<length<=8*1024*1024:
                     return self.respond({"error":"CSV trop volumineux."},413)
@@ -321,6 +331,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 <= length <= 8*1024*1024 or self.headers.get_content_type() != "application/json":
                 return self.respond({}, 413)
             data = json.loads(self.rfile.read(length))
+            if path == "/api/tracker":
+                return self.respond(trackers.configure(srv, data))
             if path == "/api/snapshots":
                 return self.respond(snapshots.manage(srv,data))
             if path == "/api/strength":
@@ -343,6 +355,11 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "trial":
                 return self.respond(validation.act(srv,key,data))
             info, meta = srv.info(key)
+            if kind == "measurements":
+                check(info["sha"] == data["sha"])
+                return self.respond(srv.with_profile(meta, info))
+            if kind == "linktracker":
+                return self.respond(trackers.associate(srv, key, data))
             if kind == "ipfreview":
                 from .ipf_study import act as ipf_review
                 return self.respond(ipf_review(srv, validation.display(srv, meta), info, data))
@@ -358,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
                     meta["analysed"] = True
                 return self.respond(result)
             if kind == "note":
-                return self.respond(add_note(data, validation.display(srv, meta), info, srv.private, srv.cache))
+                return self.respond(add_note(data, validation.display(srv, meta), info, srv.private, srv.cache, srv))
         elif path == "/api/strength":
             return self.respond(strength.history(srv))
         elif path == "/api/validation":
@@ -366,7 +383,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/catalog":
             cfg=validation.protocol(srv)
             items=[validation.display(srv,m,cfg) for m in list(srv.items.values())] if cfg else list(srv.items.values())
-            return self.respond(dict(items=items, notes=notes(srv.private),
+            source = trackers.selected(srv)
+            items = [trackers.present(srv, m, source) for m in items]
+            return self.respond(dict(items=items, tracker=source, notes=notes(srv.private),
                                      personal=project_mode(srv.root),
                                      opening=read_json(srv.private/"opening.json"),
                                      pose=MODEL.is_file() and (VISION/"vision_bundle.mjs").is_file()))

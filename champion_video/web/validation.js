@@ -24,7 +24,7 @@ export function trialInterface({api,esc,fmt,btn,opt,openModal,close,refresh,item
     const response=await fetch('/api/repone',{method:'POST',headers:{'X-Atelier':'m1','Content-Type':'text/csv'},body:file});
     const result=await response.json();if(!response.ok)throw Error(result.error||ui('Import refusé.'));
     await refresh();updated();
-    if(d.id)await action('study-inspect',d);else await dashboard();
+    if(d.id)await action('study-inspect',d);else if(!d.direct)await dashboard();
     message(result.count+` ${ui("répétitions ·")} `+result.days+' dates · '+result.found+` ${ui("vidéos complétées par ce CSV.")}`);
    }catch(e){message(e.message,true)}
   };
