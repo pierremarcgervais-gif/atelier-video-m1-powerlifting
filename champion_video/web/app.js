@@ -8,7 +8,7 @@ import {attachPan,zoomFit} from './pan.js';
 import {showReview} from './review.js';
 import {showLoadEstimate} from './load-estimate.js';
 import {showPassages} from './passages-view.js';
-import {benchPanel} from './bench-review.js';
+import {benchPanel,benchComparison} from './bench-review.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
 import {trialInterface,concealed} from './validation.js';
 import {studyWindow} from './study.js';
@@ -22,7 +22,7 @@ import {variant,variantLabel,presets} from './strength.js';
 import {performanceView} from './performance.js';
 import {guide,exampleWindow,checkVersion,renderUpdateStatus} from './guide.js';
 const lang=(fr,en)=>language()==='en'?en:fr;
-const release='2.0'; // Frozen velocity model. Presentation version 1.0.0.
+const release='2.0'; // Frozen velocity model. Presentation version 1.2.0.
 const occasion=m=>m.occasion==='training'?lang('Entraînement','Training'):m.occasion==='meet'?lang('Compétition','Meet'):lang('Non classée','Unclassified');
 let varFilter='',contextFilter='';
 import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
@@ -914,13 +914,14 @@ function measures(){
  if(!sens&&m.sensors.length&&m.lift===s.lift)html=group(`${ui("Choisir la série RepOne ·")} `+p.id,body)+html+explanation;
  else if(kind==='repone')html+=group('RepOne · '+p.id,body);
  if(s.segments.length){
-  const derived=s.segments.map(a=>velocityEstimate(s,p.info,m,a)),show=derived.some(Boolean);
+  const compare=kind==='repone'&&!concealed(m)&&!running.has(s);
+  const derived=s.segments.map(a=>compare?velocityEstimate(s,p.info,m,a):null),show=derived.some(Boolean);
   const errors=derived.flatMap((e,i)=>{
    const q=sensorRep(s,m,s.segments[i]);
    return e&&q?.avg>0?[{i,err:Math.abs(e.avg-q.avg)}]:[];
   });
   const worst=errors.slice().sort((a,b)=>b.err-a.err)[0];
-  const agreement=errors.length?`<div class="cell"><strong>${ui("Écart absolu moyen ·")} ${fmt(errors.reduce((a,e)=>a+e.err,0)/errors.length,3)} m/s</strong>
+  const agreement=compare&&s.lift==='bench'?benchComparison(p,derived,{lang,fmt,btn}):errors.length?`<div class="cell"><strong>${ui("Écart absolu moyen ·")} ${fmt(errors.reduce((a,e)=>a+e.err,0)/errors.length,3)} m/s</strong>
    <p>${errors.length} ${ui("sur")} ${s.segments.filter(kept).length} ${ui("montées comparées à RepOne.")}</p>
    ${spread(ui('Écart maximal'),btn('rep','R'+(worst.i+1)+' · '+fmt(worst.err,3)+' m/s',`data-i="${worst.i}" data-slot="${p.id}"`,'quiet'))}</div>`:'';
   html+=group(`${ui("Toutes les montées ·")} `+p.id,`<table><thead><tr><th>${ui("Rép.")}</th><th>${ui("Durée")}</th><th>${ui("Vidéo")}</th>${show?'<th>Est.¹</th>':''}${kind==='none'?'':'<th>'+sourceName+'</th>'}</tr></thead><tbody>${s.segments.map((a,i)=>{
@@ -1328,7 +1329,7 @@ function syncModal(){
  ${btn('close',ui('Terminé'),'','primary')}</div>`);
 }
 function help(){
- openModal(ui('Prise en main · 1.0.0'),`<div class="stack">
+ openModal(ui('Prise en main · 1.2.0'),`<div class="stack">
  ${group(ui('1 · Ouvrir une série'),`<p>${ui("Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.")}</p>`)}
  ${group(ui('2 · Suivre puis contrôler'),`<p>${ui("La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.")}</p>`)}
  ${group(ui('3 · Vérifier les vitesses'),`<p>${lang('Choisis ton capteur dans Menu → Paramètres. Sans capteur, calibre une distance connue. Pour un autre appareil que RepOne, vérifie les repères puis choisis Associer des vitesses dans Mesures.','Choose your tracker under Menu → Settings. Without a tracker, calibrate a known distance. For devices other than RepOne, check the markers, then use Link velocities in Measurements.')}</p><p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}

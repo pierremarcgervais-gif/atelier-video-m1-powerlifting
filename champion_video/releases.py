@@ -11,7 +11,7 @@ from http.client import HTTPException, HTTPSConnection
 
 from .media import read_json, save_json
 
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 # Tags that predate the restart of version numbering for production.
 PROTOTYPES = frozenset({"2.0.1", "2.1.0", "3.0.0", "20.0.0", "21.0.0"})
 CHANNEL = "production"

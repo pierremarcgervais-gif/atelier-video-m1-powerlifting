@@ -9,11 +9,14 @@ import av
 import cv2
 import numpy as np
 
-from .motion import track, segment, refine
+# Select a track with the original excursion detector. Refine only the
+# winning trace, once, so timing cannot feed back into target selection.
+from .motion import candidate_track as track, candidate_segments as segment, refine
+from .bench_timing import refine_presses
 from .media import read_json, save_json
 
 automatic_lifts = ("bench", "squat", "deadlift")
-ALGORITHM = "sbd-1.4"
+ALGORITHM = "sbd-1.6"
 _guard = threading.Lock()
 _active = {}
 
@@ -26,7 +29,13 @@ def cached(folder, info, lift):
     version = result.get("algorithm")
     if version == ALGORITHM:
         return result
-    if version=="sbd-1.3" and lift!="bench":
+    if version in ("sbd-1.1", "sbd-1.5") and lift == "bench" and result.get("segments"):
+        # Reuse the original coordinates in memory. Leave the cache and
+        # saved analyses intact. A manual review still takes precedence.
+        return _time_bench(result, info)
+    if version == "sbd-1.5":
+        return result
+    if version in ("sbd-1.3","sbd-1.4") and lift!="bench":
         return result
     # Archived reference proposals predate the profile search. Recompute
     # transient 1.2 proposals, which do not store independent ring sightings.
@@ -97,18 +106,45 @@ def guided(path,info,lift,group,progress):
     patch=int(np.clip(rad*.30,18,58))
     scale=.5 if rad>65 else 1.
     half=max(9,round(patch*scale))
+    # A straight line between ring sightings cuts across the bottom of a
+    # press or a long stop at the top. Follow the actual image through that
+    # turn, but require a close match at both real sightings before using it.
+    bridge=lift=="bench" and len(idx)>=12
     out=[None]*n
     prev=None
+    last_ring=None
+    pending=None
+    wait_for_ring=False
+    restart=n
     for i,gray in luma(path):
         if i%18==0:progress(100*i//n)
         if i>=n:break
-        if gap[i]>.55:
+        if pending is not None and prev is None:
+            out[pending:i]=[None]*(i-pending)
+            pending=None
+            last_ring=None
+            wait_for_ring=True
+        if wait_for_ring:
+            if i not in detected:
+                continue
+            wait_for_ring=False
+        if gap[i]>.55 and not (bridge and last_ring is not None and gap[i]<=.67):
             prev=None
             continue
+        # Never restart a lost bench track on a stale extrapolated
+        # position during reracking. Look for a fresh ring in this frame.
+        if bridge and prev is None and i>idx[-1]:
+            near=[(u,v) for u,v,r in circles(gray) if abs(r-rad)<.13*rad
+                  and math.hypot(u-gx[i],v-gy[i])<.95*rad]
+            if len(near)!=1:
+                continue
+            gx[i],gy[i]=near[0]
+            restart=min(restart,i)
         if scale!=1:
             gray=cv2.resize(gray,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA)
         h,w=gray.shape
         if prev is None:
+            last_ring=None
             x,y=gx[i]*scale,gy[i]*scale
             dx=dy=0.
             score=.59
@@ -131,7 +167,20 @@ def guided(path,info,lift,group,progress):
             dy=.75*(ny-v)+.25*dy
             x+=nx-u
             y+=ny-v
-            if score<.49 or math.hypot(x/scale-gx[i],y/scale-gy[i])>rad*.65:
+            deviation=math.hypot(x/scale-gx[i],y/scale-gy[i])
+            if bridge and (deviation>rad*.65 or gap[i]>.55) and pending is None:
+                if last_ring is not None and i not in detected and score>=.84:
+                    pending=i
+                elif gap[i]>.55:
+                    prev=None
+                    continue
+            if pending is not None:
+                if (score<.78 or deviation>1.40*rad or abs(x/scale-gx[i])>.62*rad
+                        or ts[i]-ts[last_ring]>1.36 or ts[i]-ts[i-1]>.12
+                        or (i in detected and deviation>.31*rad)):
+                    prev=None
+                    continue
+            elif score<.49 or deviation>rad*.65:
                 prev=None
                 continue
         u,v=round(x),round(y)
@@ -145,8 +194,13 @@ def guided(path,info,lift,group,progress):
         out[i]=[x/scale,y/scale,min(1.,score)]
         # Drift is bounded over time. Apply a smooth correction only at actual detections.
         if i in detected:
+            if bridge:
+                pending=None
+                last_ring=i if math.hypot(x/scale-gx[i],y/scale-gy[i])<=rad*.31 else None
             x+=.20*(gx[i]*scale-x)
             y+=.20*(gy[i]*scale-y)
+    if pending is not None:
+        out[pending:]=[None]*(n-pending)
     good=[i for i in idx if out[i] and math.hypot(out[i][0]-gx[i],out[i][1]-gy[i])<rad*.36]
     if len(good)<3:
         return None
@@ -156,7 +210,7 @@ def guided(path,info,lift,group,progress):
         offset=np.interp(ts,ts[good],residual)
         for i,p in enumerate(out):
             if p:
-                p[j]=round(float(p[j]+offset[i]),2)
+                p[j]=round(float(p[j]+(offset[i] if i<restart else 0)),2)
                 p[2]=round(float(p[2]),3)
                 if not 0<=p[j]<(info["w"] if j==0 else info["h"]):
                     out[i]=None
@@ -308,6 +362,88 @@ def support(result,group,info):
     return (same/len(group))*max(.05,1-.32*breaks)
 
 
+def _turnaround(path,info,points,left,right,radius,span):
+    """Find a bottom obscured in the first pass. Never fill a gap in a velocity trace."""
+    from .motion import frames, follow
+    pts=info["pts"]
+    if not (3<=right-left<=40 and .09<=pts[right]-pts[left]<=.55):
+        return None
+    if any(not 0<pts[j]-pts[j-1]<=.12 for j in range(left+1,right+1)):
+        return None
+    def walk(images):
+        x,y=points[images[0][0]][:2]
+        return dict(follow(images,dict(x=x,y=y),radius,info["fps"]))
+    try:
+        images=list(frames(path,left,right))
+        if len(images)!=right-left+1:
+            return None
+        forward,back=walk(images),walk(images[::-1])
+    except (ValueError,cv2.error):
+        return None
+    observed=[]
+    for j,gray in images:
+        a,b=forward.get(j),back.get(j)
+        if (not a or not b or min(a[2],b[2])<.77
+                or math.dist(a[:2],b[:2])>min(.70*radius,.08*span)):
+            return None
+        if left<j<right:
+            rims=[r for x,y,r in circles(gray) if 3.25*radius<=r<=4.75*radius
+                  and max(math.hypot(x-c[0],y-c[1]) for c in (a,b))<=.24*r]
+            if len(rims)==1:
+                observed.append(j)
+    f=max(forward,key=lambda i:forward[i][1])
+    b=max(back,key=lambda i:back[i][1])
+    if (abs(pts[f]-pts[b])>.085 or not left<f<right or len(observed)<2
+            or min(abs(pts[f]-pts[j]) for j in observed)>.07):
+        return None
+    # Timing cue only. Both passes saw a low point and the same upward
+    # turn, but their absolute centres are not precise enough for speed.
+    for track in (forward,back):
+        if (track[f][1]-track[right][1]<.12*span
+                or sum(max(0,track[j+1][1]-track[j][1]) for j in range(f,right))>.08*span):
+            return None
+    return f
+
+
+def bench_turns(path,info,result):
+    """Revisit a short proposal beginning immediately after lost tracking."""
+    if not result or not result.get("points") or not result.get("anchors"):
+        return result
+    rows,points=result["segments"],result["points"]
+    ends=[(points[r["push"]][1],points[r["top"]][1]) for r in rows
+          if r["status"]=="review" and points[r["push"]] and points[r["top"]]]
+    if len(ends)<5 or not any(r["status"]=="short" for r in rows):
+        return result
+    low,high=np.median(ends,axis=0)
+    span=low-high
+    if span<.08*info["h"]:
+        return result
+    revised=rows.copy()
+    for index,row in enumerate(rows):
+        right=row["push"]
+        if not index or row["status"]!="short" or right<2 or points[right-1]:
+            continue
+        left=right-1
+        while left>row["start"] and not points[left]:
+            left-=1
+        top=points[row["top"]]
+        if (not points[left] or not points[right] or not top or left<=row["start"]
+                or abs(top[1]-high)>.16*span or abs(points[left][1]-low)>.16*span
+                or points[left][1]-top[1]<.82*span):
+            continue
+        bottom=_turnaround(path,info,points,left,right,result["anchors"][0]["r"],span)
+        if bottom is not None:
+            revised[index]=dict(row,bottom=bottom,push=bottom,status="review")
+    return dict(result,segments=revised)
+
+
+def _time_bench(result, info):
+    if not result or not result.get("points") or not result.get("segments"):
+        return result
+    rows = refine_presses(result["points"], info, result["segments"])
+    return dict(result, segments=rows)
+
+
 def run(path, info, lift, progress=lambda n:None, hits=None):
     if lift not in ("squat","bench","deadlift"):
         raise ValueError("Indique d’abord le mouvement de la série.")
@@ -320,6 +456,10 @@ def run(path, info, lift, progress=lambda n:None, hits=None):
     from .profile_search import recover
     primary = _primary(path, info, lift, lambda n: progress(44+int((n-44)*.5)), hits)
     result = recover(path,info,lift,hits,primary,lambda n:progress(72+int(n*.27)))
+    if lift=="bench":
+        from .profile_search import bench_track
+        result=bench_track(path,info,hits,result)
+        result=_time_bench(bench_turns(path,info,result), info)
     progress(99)
     return result
 

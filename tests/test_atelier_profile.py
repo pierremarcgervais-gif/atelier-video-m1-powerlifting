@@ -275,6 +275,73 @@ class LongBenchTests(unittest.TestCase):
         args[2][150:160,0]=0
         self.assertEqual(bench_cycles(*args)[-1]["status"],"short")
 
+    def test_press_after_upper_hold_without_a_clean_whole_frame_burst(self):
+        from champion_video.sleeve import bench_cycles
+        np=side.np
+        frames,thumbs,flow,meta,bursts,rows=self.series()
+        # Put a long rest before the penultimate press, then suppress its
+        # global burst as if opposing optical flow came from another limb.
+        lost=rows.pop(-2)
+        bursts.pop(-2)
+        meta["pts"]=[j/12 for j in range(180)]
+        first=rows[-2]["top"]
+        rows[-2]["top"]=first-5
+        low=lost["push"]
+        high=lost["top"]
+        flow[low:high,0]=.006
+        base=thumbs[low].astype(float)
+        delta=thumbs[high].astype(float)-base
+        for j in range(low,high):
+            thumbs[j]=np.rint(base+delta*((j-low)/10)).astype(np.uint8)
+        # Extend the rest without creating a timestamp discontinuity.
+        frames=np.arange(200)
+        at=first+1
+        thumbs=np.insert(thumbs,[at]*20,thumbs[first],axis=0)
+        flow=np.insert(flow,[at]*20,0,axis=0)
+        meta.update(frames=200,pts=[j/12 for j in range(200)])
+        for key in ("start","bottom","push","top"):
+            rows[-1][key]+=20
+        bursts[-1]=(bursts[-1][0]+20,bursts[-1][1]+20,bursts[-1][2])
+        def detect():
+            return bench_cycles(frames,thumbs,flow,meta,bursts,rows)
+        result=detect()
+        self.assertEqual(len(result),7)
+        self.assertAlmostEqual(result[-2]["push"],low+20,delta=1)
+        self.assertTrue(all(a["top"]<=b["start"] for a,b in zip(result,result[1:])))
+        # A hold alone, a cut, or a missing second descent must never count.
+        moving=flow.copy()
+        flow[low+19:high+20]=0
+        self.assertEqual(detect(),rows)
+        flow[:]=moving
+        flow[rows[-1]["start"]:rows[-1]["push"]]=0
+        self.assertEqual(detect(),rows)
+        flow[:]=moving
+        thumbs[low+21:high+20]=thumbs[high+20]
+        self.assertEqual(detect(),rows)
+
+    def test_guided_press_requires_a_second_ring_and_continuous_images(self):
+        np=side.np
+        meta=info()
+        meta.update(frames=81,pts=[j/30 for j in range(81)],w=320,h=320)
+        texture=np.random.default_rng(5).integers(12,241,(57,57),dtype=np.uint8)
+        def image(j,cut):
+            gray=np.full((320,320),77,dtype=np.uint8)
+            if j!=cut:
+                y=131+(round(53*np.cos((j-36)*np.pi/24)**2) if abs(j-36)<12 else 0)
+                gray[y-28:y+29,132:189]=texture
+            return gray
+        group=[(j,160,131+(1 if j<12 else 0),54) for j in range(0,81,4)
+               if not 24<j<48]
+        def follow(lift,cut=None,bad_ring=False):
+            seen=[(j,x,157 if j==48 and bad_ring else y,r) for j,x,y,r in group]
+            stream=((j,image(j,cut)) for j in range(81))
+            with patch.object(auto,"luma",return_value=stream), patch.object(auto,"segment",return_value=[{}]):
+                return auto.guided(None,meta,lift,seen,lambda n:None)["points"]
+        self.assertAlmostEqual(follow("bench")[36][1],184,delta=2)
+        self.assertIsNone(follow("bench",cut=38)[36])
+        self.assertIsNone(follow("bench",bad_ring=True)[36])
+        self.assertFalse(any(p and abs(p[1]-184)<2 for p in follow("squat")[35:38]))
+
     def test_recentre_uniform_round_cap_and_reject_plain_or_clipped(self):
         from champion_video.sleeve import center_cap
         np=side.np
@@ -289,10 +356,104 @@ class LongBenchTests(unittest.TestCase):
 
     def test_prior_bench_cache_recomputed_and_other_lifts_preserved(self):
         with tempfile.TemporaryDirectory() as root:
-            for lift in ("bench","squat","deadlift"):
-                row=dict(sha=info()["sha"],lift=lift,algorithm="sbd-1.3",segments=[{}])
-                save_json(Path(root)/"auto.json",row)
-                self.assertEqual(auto.cached(Path(root),info(),lift),None if lift=="bench" else row)
+            for version in ("sbd-1.3","sbd-1.4"):
+                for lift in ("bench","squat","deadlift"):
+                    row=dict(sha=info()["sha"],lift=lift,algorithm=version,segments=[{}])
+                    save_json(Path(root)/"auto.json",row)
+                    self.assertEqual(auto.cached(Path(root),info(),lift),None if lift=="bench" else row)
+
+    def test_missing_bottom_needs_both_directions_and_rings_without_inventing_velocity(self):
+        np=side.np
+        def mirror(stream,*unused):
+            return ((i,[155.,positions[i],.94]) for i,_ in stream)
+        positions=[340,344,345,342,336,318,303,285,268,251]
+        clip=[(i,np.zeros((48,48),np.uint8)) for i in range(10)]
+        points=[[155,340,.9]]+[None]*8+[[155,251,.9]]
+        with patch("champion_video.motion.frames",return_value=clip), \
+             patch("champion_video.motion.follow",side_effect=mirror), \
+             patch.object(auto,"circles",return_value=[(155,343,88)]) as rings:
+            self.assertEqual(auto._turnaround(None,info(),points,0,9,22,180),2)
+            self.assertEqual(points[1:9],[None]*8)
+            rings.return_value=[]
+            self.assertIsNone(auto._turnaround(None,info(),points,0,9,22,180))
+            rings.return_value=[(155,343,88)]
+            bad=[(i,[155.,positions[i]+40,.94]) for i in range(9,-1,-1)]
+            with patch("champion_video.motion.follow",side_effect=[mirror(clip),bad]):
+                self.assertIsNone(auto._turnaround(None,info(),points,0,9,22,180))
+            slow=info()
+            slow["pts"][4]+=.23
+            self.assertIsNone(auto._turnaround(None,slow,points,0,9,22,180))
+
+    def test_recheck_only_a_short_with_a_hole_and_a_full_range_return(self):
+        rows=[dict(start=i*25,bottom=i*25+9,push=i*25+10,top=i*25+20,status="review")
+              for i in range(6)]
+        points=[[100,120,.95] for _ in range(180)]
+        for r in rows:points[r["push"]]=[100,305,.93]
+        last=rows[-1]
+        last.update(push=140,status="short")
+        points[130]=[100,302,.94]
+        points[131:140]=[None]*9
+        tr=dict(points=points,segments=rows,anchors=[dict(r=22)])
+        with patch.object(auto,"_turnaround",return_value=132) as check:
+            fixed=auto.bench_turns(None,info(),tr)
+            self.assertEqual(fixed["segments"][-1]["push"],132)
+            self.assertEqual(fixed["segments"][-1]["status"],"review")
+            self.assertIsNone(fixed["points"][132])
+            self.assertEqual(last["status"],"short")
+            points[145]=[100,220,.95]
+            self.assertEqual(auto.bench_turns(None,info(),tr),tr)
+            points[145]=[100,120,.95]
+            points[139]=[100,240,.9]
+            self.assertEqual(auto.bench_turns(None,info(),tr),tr)
+            check.assert_called_once()
+
+    def test_fixed_template_must_gain_coverage_and_stay_on_the_rings(self):
+        rows=[dict(start=25*i,top=25*i+20,status="review") for i in range(6)]
+        pts=[[202,151,.90]]*180
+        pts[31:38]=[None]*7
+        pts[107:114]=[None]*7
+        first=dict(segments=rows,anchors=[dict(r=20)],points=pts)
+        # There is no preference for the larger number of segments.
+        alternative=dict(segments=rows[:-1],points=[[202,151,.98]]*180)
+        rings=[(i,202,151,80) for i in range(0,180,6)]
+        def retry():
+            return side.bench_track(None,info(),[],first)
+        with patch.object(side,"plate_band",return_value=rings), \
+             patch.object(side,"recover_plate",return_value=alternative):
+            self.assertIs(retry(),alternative)
+            alternative["points"]=[[230,151,.97]]*180
+            self.assertEqual(retry(),first)
+            alternative["points"]=[[202,151,.97]]*170+[None]*10
+            self.assertEqual(retry(),first)
+            self.assertIsNone(pts[32])
+
+    def test_unconfirmed_jump_between_two_dropouts_is_not_a_bar_position(self):
+        rows=[dict(start=25*i,top=25*i+20,status="review") for i in range(6)]
+        ps=[[200,330,.93]]*180
+        ps[47]=ps[57]=None
+        ps[48:57]=[[200,270,.97]]*9
+        tr=dict(segments=rows,anchors=[dict(r=20)],points=ps)
+        rings=[(i,200,330,80) for i in range(0,180,12) if i<47 or i>57]
+        with patch.object(side,"plate_band",return_value=rings),patch.object(side,"recover_plate",return_value=None):
+            self.assertIsNone(side.bench_track(None,info(),[],tr)["points"][54])
+            self.assertIsNotNone(ps[54])
+            rings.append((50,200,270,80))
+            self.assertEqual(side.bench_track(None,info(),[],tr),tr)
+
+    def test_retry_long_bench_with_many_tracking_holes(self):
+        rows=[dict(status="review") for _ in range(6)]
+        first=dict(points=[[180,200,.98]]*170+[None]*10,segments=rows)
+        other=dict(points=[[180,200,.98]]*180,segments=rows)
+        with patch.object(side,"plate_band",return_value=[(0,180,200,52)]), \
+             patch.object(side,"sparse_plate",return_value=False), \
+             patch.object(side,"recover_plate",return_value=other) as retry:
+            self.assertIs(side.recover(None,info(),"bench",[],first,lambda n:None),other)
+            self.assertIs(side.recover(None,info(),"squat",[],first,lambda n:None),first)
+            self.assertIs(side.recover(None,info(),"bench",[],other,lambda n:None),other)
+            retry.assert_called_once()
+            # A marginal gain in coverage alone cannot replace the original.
+            retry.return_value=dict(points=[[180,200,.98]]*173+[None]*7,segments=rows)
+            self.assertIs(side.recover(None,info(),"bench",[],first,lambda n:None),first)
 
     def test_web_entrypoint_and_javascript_dependencies_are_served(self):
         import re

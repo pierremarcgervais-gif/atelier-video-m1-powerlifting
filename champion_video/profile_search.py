@@ -6,7 +6,7 @@ import math
 import cv2
 import numpy as np
 
-from .motion import frames, refine, segment, track
+from .motion import frames, refine, candidate_segments as segment, candidate_track as track
 
 
 def coverage(result):
@@ -50,13 +50,13 @@ def plate_band(hits,info,min_fraction=PLATE_FRACTION):
 
 
 
-def recover_plate(path,info,lift,group,progress):
+def recover_plate(path,info,lift,group,progress,*,fixed_only=False):
     from .automatic import guided, support
 
     # First favour an observable centre over an edge of a rotating plate.
     mid_x,_,mid_r=np.median(np.array(group)[:,1:],axis=0)
     edge=lift=="deadlift" and any(y+r>info["h"] for _,_,y,r in group)
-    if not edge:
+    if not edge and not fixed_only:
         result=guided(path,info,lift,group,lambda n:progress(n//2))
         if support(result,group,info)>=.80 and coverage(result)>=.90:
             return result
@@ -81,6 +81,69 @@ def recover_plate(path,info,lift,group,progress):
             return result
         break
     return None
+
+
+def bench_track(path,info,hits,result):
+    """Prefer one stable template if the near-side track keeps dropping out."""
+    if not result or not result.get("points") or not result.get("anchors"):
+        return result
+    rows=result["segments"]
+    if len(rows)<6:
+        return result
+    points=result["points"]
+    gaps=[i for i in range(max(1,rows[0]["start"]),rows[-1]["top"])
+          if not points[i] and points[i-1]]
+    if len(gaps)<2:
+        return result
+    group=plate_band(hits,info)
+    if not group:
+        return result
+    # Compare against actual ring sightings, never the count or weight.
+    # A dropout on a whole sequence is worse than an isolated lost frame.
+    def quality(track):
+        ps=track["points"]
+        miss=sum(not p for p in ps)
+        errors=[math.hypot(ps[i][0]-x,ps[i][1]-y)/r if ps[i] else 2.
+                for i,x,y,r in group]
+        return miss,float(np.percentile(errors,90))
+    from .automatic import support
+    reference=recover_plate(path,info,"bench",group,lambda n:None,fixed_only=True)
+    if reference and support(reference,group,info)>=.94:
+        missing,err=quality(result)
+        lost,distance=quality(reference)
+        if lost*2<=missing and distance<=min(.30,err+.06):
+            return reference
+
+    # A very short run between failures can jump to the far plate or
+    # a shirt. Hide such a run when independent sightings disagree or
+    # both boundaries jump abruptly in opposite directions. Do not
+    # manufacture a continuous velocity trace by joining the two sides.
+    pts=info["pts"]
+    radius=float(np.median([r for _,x,y,r in group]))
+    clean=points.copy()
+    for left,right in zip(gaps,gaps[1:]):
+        if pts[right]-pts[left]>.70:
+            continue
+        first=left+1
+        while first<right and not points[first]:
+            first+=1
+        if first>=right:
+            continue
+        errors=[math.hypot(points[i][0]-x,points[i][1]-y)/r
+                for i,x,y,r in group if first<=i<right]
+        if any(err<=.36 for err in errors):
+            continue
+        end=right+1
+        while end<len(points) and not points[end]:
+            end+=1
+        rebound=False
+        if end<len(points) and max(pts[first]-pts[left-1],pts[end]-pts[right-1])<=.12:
+            a=points[first][1]-points[left-1][1]
+            b=points[end][1]-points[right-1][1]
+            rebound=a*b<0 and min(abs(a),abs(b))>.45*radius
+        if rebound or sum(err>.65 for err in errors)>=2:
+            clean[first:right]=[None]*(right-first)
+    return dict(result,points=clean)
 
 
 def tips(gray):
@@ -378,7 +441,11 @@ def recover(path,info,lift,hits,original,progress):
     if not edge and sparse_plate(original,info,hits):
         original=None
     usable=original and any(row["status"]!="short" for row in original["segments"])
-    if usable and reliable(original) and not edge:
+    # A competing circle can take over for part of a long bench set.
+    # Retry the tighter ring band only where the existing +2.5 percentage
+    # point rule below could still materially improve coverage.
+    retry=lift=="bench" and usable and len(original["segments"])>=6 and coverage(original)<.975
+    if usable and reliable(original) and not edge and not retry:
         return original
     group=plate_band(hits,info)
     if lift=="deadlift" and not group:

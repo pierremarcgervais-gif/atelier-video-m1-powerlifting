@@ -14,15 +14,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Atelier vidéo M1")]
 [assembly: AssemblyProduct("Atelier vidéo M1")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 [assembly: AssemblyCopyright("© 2026 pierremarcgervais-gif • GPL-3.0-only")]
 
 class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="1.0.0";
+    const string Version="1.2.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();
@@ -129,10 +129,10 @@ class Setup : Form
         text.SetBounds(30,82,515,115);
         status.SetBounds(30,200,520,50);
         if(update){
-            text.Text="La première édition de production prend la suite de la V21.\nTa bibliothèque reste sur ce PC, dans le même dossier.\n\n"+HomePath;
+            text.Text="Mise à jour vers la version 1.2.0.\nTa bibliothèque reste sur ce PC, dans le même dossier.\n\n"+HomePath;
             status.Text="Sauvegarde tes fiches dans Validation, garde tes vidéos à part, puis ferme l’atelier et sa fenêtre de commande.";
         }else{
-            status.Text="Première édition de production · Français et anglais";
+            status.Text="Windows x64 · Français et anglais";
         }
         progress.SetBounds(30,248,520,8);
         shortcut.Text="Créer un raccourci sur le Bureau";

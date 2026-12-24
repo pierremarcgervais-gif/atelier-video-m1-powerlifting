@@ -1,31 +1,31 @@
-# Atelier vidéo M1 · 1.0.0
+# Atelier vidéo M1 · 1.2.0
 
-**Revois ton squat, ton bench et ton deadlift sur Windows.** Aligne deux répétitions au départ de la poussée, repère où la barre ralentit et note ce que tu veux vérifier à ta prochaine séance.
+**Analyse tes séries de squat, de bench et de deadlift sur ton PC.** Compare deux répétitions au même instant, revois le passage où la barre ralentit et note ce que tu veux vérifier à la prochaine séance.
 
-**[Télécharger la version 1.0.0 pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.0.0/Cadeau-de-Noel-Atelier-Video-M1-1.0.0.zip)** · [Fichiers et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.0.0) · [English guide](ENGLISH.md)
+**[Télécharger la version 1.2.0 pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.2.0/Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip)** · [Fichiers et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.2.0) · [English guide](ENGLISH.md)
 
 Gratuit · Français et anglais · Sans compte · Analyse locale · GPL-3.0-only
 
-> **Tu utilises la V21 ?** La 1.0.0 est la première version de production. Elle prend la suite des versions de développement. [Mettre à jour en conservant sa bibliothèque](#depuis-la-v21).
+## Ce qui change en 1.2.0
 
-![Deux montées simulées à 0,620 seconde. La première a atteint 68 % de sa hauteur et la seconde 40 %.](docs/Studio.png)
+Au bench, l’atelier cherche la dernière image stable avant que la barre remonte et le premier sommet de la poussée. Si la barre bouge légèrement pendant une longue pause bras tendus, la fin de la poussée peut précéder le point le plus haut de la pause.
 
-## Installer et essayer la simulation
+Dans **Mesures**, choisis une répétition. Sous **Poussée**, clique sur **Début** puis sur **Fin** pour voir les deux images utilisées pour calculer la durée. Dans **Bench · Montées retenues**, clique sur la durée d’une pause en haut, puis sur **Revoir la descente** pour passer à la répétition suivante. Sur une fiche existante, utilise **Retester le comptage sans enregistrer** pour vérifier les propositions en conservant tes repères.
 
-1. Télécharge le **ZIP complet** ci-dessus. Les liens « Source code » de GitHub servent à reconstruire l’application.
-2. L’installateur Windows est **non signé**. Garde les protections de Windows actives et [vérifie le fichier et son origine](docs/SIGNATURE.md). N’ouvre pas l’exécutable en cas de doute.
-3. Choisis **Extraire tout** dans Windows. Ouvre **BIENVENUE.html** dans le dossier extrait, puis lance **Atelier-Video-M1-1.0.0-Windows-x64.exe**. Clique sur **Installer**, puis **Ouvrir**. La première installation télécharge et vérifie environ 150 Mo de composants.
-4. Utilise Chrome ou Edge. Dans la bibliothèque, choisis **Essayer la simulation**, puis **Studio → Trajectoires**. Déplace le curseur à 0,620 s. Clique sur un pourcentage pour retrouver l’image de cette répétition. Ouvre **Rythme** pour voir combien de temps prend chaque quart de la montée.
+Tu utilises RepOne ? Choisis la bonne série et vérifie l’ordre des répétitions. Dans **Toutes les montées → RepOne · Écarts de vitesse**, repère **Durée de poussée**. Clique sur l’écart maximal pour revoir la répétition concernée. Cette comparaison fonctionne même sans échelle. RepOne fournit une durée, sans situer séparément les deux images dans ta vidéo.
 
-## Depuis la V21
+## Installer cette édition
 
-**Pourquoi 1.0.0 après 21.0.0 ?** Le numéro repart à 1 pour la première édition de production. Cette édition réunit les améliorations de la V21 et les [nouveautés des versions intermédiaires](docs/NOTES-DE-VERSION.md). Télécharge-la depuis cette page. La V21 publique ne signale pas cette transition.
+1. **Si tu as déjà installé l’atelier**, garde ton installation. Dans **Validation → Sauvegardes privées**, crée et vérifie une sauvegarde des fiches. Conserve une copie séparée du ZIP privé, de tes originaux et de tes exports. Attends la fin des enregistrements, puis ferme l’atelier et sa fenêtre de commande.
+2. Télécharge le ZIP `Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip`. L’installateur Windows x64 est **non signé**. Garde tes protections Windows actives et vérifie le fichier avant de le lancer. Si son origine est incertaine, arrête-toi.
+3. Dans Windows, choisis **Extraire tout** puis ouvre **BIENVENUE.html**. Lance `Atelier-Video-M1-1.2.0-Windows-x64.exe` depuis le dossier extrait. Clique sur **Installer** ou **Mettre à jour**. La première installation télécharge et vérifie environ 150 Mo de composants.
+4. Utilise le même compte Windows pour retrouver tes données dans `%LOCALAPPDATA%\AtelierVideoM1`. Rouvre le raccourci et vérifie **1.2.0** dans **Menu → À propos**. Contrôle une fiche connue, ses notes et ses relevés de capteur.
 
-**Dois-je désinstaller l’ancienne version ?** Garde ton installation. Dans **Validation**, crée une sauvegarde de tes fiches. Conserve une copie de tes originaux et exports à part. Attends la fin de l’enregistrement, ferme l’atelier et sa fenêtre de commande, puis lance le nouvel installateur depuis le ZIP extrait. Depuis le même compte Windows, choisis **Mettre à jour**. L’installation réutilise `%LOCALAPPDATA%\AtelierVideoM1`.
+La vérification des mises à jour dans **Menu → À propos** consulte les versions publiques de GitHub. Elle est facultative et désactivée par défaut. Aucun fichier ne s’installe automatiquement.
 
-**Comment vérifier la mise à jour ?** Relance ton raccourci habituel et vérifie **1.0.0** dans **Menu → À propos**. Ouvre une fiche connue et vérifie tes notes et les données de ton capteur. Si une autre version apparaît, ferme l’ancienne fenêtre de commande avant de rouvrir l’atelier. Garde tes sauvegardes.
+Essaie la simulation dans la bibliothèque. Dans **Studio → Trajectoires**, avance à 0,620 s pour comparer les deux montées. [Vérifier le téléchargement](docs/SIGNATURE.md).
 
-**Comment suivre les prochaines versions ?** **Menu → À propos** propose un lien vers GitHub et une vérification facultative. Celle-ci est désactivée par défaut. Si tu l’actives au démarrage, l’atelier consulte GitHub au plus une fois par 24 h. GitHub reçoit ton adresse IP. Tes données d’entraînement restent sur ton PC. Tu choisis quand télécharger et installer chaque mise à jour.
+![Deux trajectoires simulées](docs/Studio.png)
 
 ## Revoir une longue série de bench
 

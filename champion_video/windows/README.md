@@ -1,24 +1,27 @@
-# Atelier vidéo M1 · 1.0.0
+# Atelier vidéo M1 · 1.2.0
 
-**1.0.0 · Première version de production.** La numérotation repart à 1 après la série de développement V21. Cette version réunit les améliorations des éditions intermédiaires. Garde ton installation actuelle. Avant de lancer le nouvel installateur, sauvegarde tes fiches dans **Validation** et mets tes originaux et tes exports à part.
+**Analyse tes séries de squat, de bench et de deadlift sur ton PC.** Compare deux répétitions au même instant, revois le passage où la barre ralentit et note ce que tu veux vérifier à la prochaine séance.
 
-## 1.0.0 · Bench
+**[Télécharger la version 1.2.0 pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.2.0/Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip)** · [Fichiers et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.2.0)
 
-Sur une série longue de bench, un retour vers le haut peut passer inaperçu quand le mouvement devient moins net. L’atelier compare les positions basses et hautes à celles des autres répétitions de la même vidéo. Il recherche les passages courts et les montées oubliées entre deux répétitions. Une pause seule ne suffit pas à créer une répétition.
+Gratuit · Français et anglais · Sans compte · Analyse locale · GPL-3.0-only
 
-Dans **Mesures**, choisis **Retester le comptage sans enregistrer**. Revois les passages proposés, puis vérifie le décrochage et le retour aux supports. Le cercle ambré près du manchon reste un repère visuel. Il ne suffit pas pour calculer une vitesse.
+## Ce qui change en 1.2.0
 
-Dans **Mesures → Bench · Montées retenues**, passe au premier passage, à chaque cinquième passage et au dernier. Les boutons avec un point d’interrogation signalent un passage court ou partiel. Si la barre redescend avant une nouvelle poussée, compare **Reprise possible** et **Retour en haut** quand ces repères apparaissent. La reprise reste séparée du temps mesuré.
+Au bench, l’atelier cherche la dernière image stable avant que la barre remonte et le premier sommet de la poussée. Si la barre bouge légèrement pendant une longue pause bras tendus, la fin de la poussée peut précéder le point le plus haut de la pause.
 
-## Depuis la V21
+Dans **Mesures**, choisis une répétition. Sous **Poussée**, clique sur **Début** puis sur **Fin** pour voir les deux images utilisées pour calculer la durée. Dans **Bench · Montées retenues**, clique sur la durée d’une pause en haut, puis sur **Revoir la descente** pour passer à la répétition suivante. Sur une fiche existante, utilise **Retester le comptage sans enregistrer** pour vérifier les propositions en conservant tes repères.
 
-**Pourquoi 1.0.0 après 21.0.0 ?** Le numéro repart à 1 pour la première édition de production. Cette édition réunit les améliorations de la V21 et les [nouveautés des versions intermédiaires](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/blob/v1.0.0/docs/NOTES-DE-VERSION.md). Télécharge-la depuis cette page. La V21 publique ne signale pas cette transition.
+Tu utilises RepOne ? Choisis la bonne série et vérifie l’ordre des répétitions. Dans **Toutes les montées → RepOne · Écarts de vitesse**, repère **Durée de poussée**. Clique sur l’écart maximal pour revoir la répétition concernée. Cette comparaison fonctionne même sans échelle. RepOne fournit une durée, sans situer séparément les deux images dans ta vidéo.
 
-**Dois-je désinstaller l’ancienne version ?** Garde ton installation. Dans **Validation**, crée une sauvegarde de tes fiches. Conserve une copie de tes originaux et exports à part. Attends la fin de l’enregistrement, ferme l’atelier et sa fenêtre de commande, puis lance le nouvel installateur depuis le ZIP extrait. Depuis le même compte Windows, choisis **Mettre à jour**. L’installation réutilise `%LOCALAPPDATA%\AtelierVideoM1`.
+## Installer cette édition
 
-**Comment vérifier la mise à jour ?** Relance ton raccourci habituel et vérifie **1.0.0** dans **Menu → À propos**. Ouvre une fiche connue et vérifie tes notes et les données de ton capteur. Si une autre version apparaît, ferme l’ancienne fenêtre de commande avant de rouvrir l’atelier. Garde tes sauvegardes.
+1. **Si tu as déjà installé l’atelier**, garde ton installation. Dans **Validation → Sauvegardes privées**, crée et vérifie une sauvegarde des fiches. Conserve une copie séparée du ZIP privé, de tes originaux et de tes exports. Attends la fin des enregistrements, puis ferme l’atelier et sa fenêtre de commande.
+2. Télécharge le ZIP `Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip`. L’installateur Windows x64 est **non signé**. Garde tes protections Windows actives et vérifie le fichier avant de le lancer. Si son origine est incertaine, arrête-toi.
+3. Dans Windows, choisis **Extraire tout** puis ouvre **BIENVENUE.html**. Lance `Atelier-Video-M1-1.2.0-Windows-x64.exe` depuis le dossier extrait. Clique sur **Installer** ou **Mettre à jour**. La première installation télécharge et vérifie environ 150 Mo de composants.
+4. Utilise le même compte Windows pour retrouver tes données dans `%LOCALAPPDATA%\AtelierVideoM1`. Rouvre le raccourci et vérifie **1.2.0** dans **Menu → À propos**. Contrôle une fiche connue, ses notes et ses relevés de capteur.
 
-**Comment suivre les prochaines versions ?** **Menu → À propos** propose un lien vers GitHub et une vérification facultative. Celle-ci est désactivée par défaut. Si tu l’actives au démarrage, l’atelier consulte GitHub au plus une fois par 24 h. GitHub reçoit ton adresse IP. Tes données d’entraînement restent sur ton PC. Tu choisis quand télécharger et installer chaque mise à jour.
+La vérification des mises à jour dans **Menu → À propos** consulte les versions publiques de GitHub. Elle est facultative et désactivée par défaut. Aucun fichier ne s’installe automatiquement.
 
 ## Revoir une longue série de bench
 
@@ -109,7 +112,7 @@ Le suivi des prochaines séances réunit la prévision vidéo, le choix RepOne, 
 
 ## Première séance
 
-1. Télécharge l’installateur Windows de la version publiée et vérifie son empreinte avec le fichier SHA256SUMS.txt. Le programme est non signé. Examine les sources si tu as un doute sur l’origine du fichier.
+1. Utilise l’installateur Windows de la version 1.2.0 et vérifie son empreinte avec le fichier SHA256SUMS.txt. Le programme est non signé. Examine les sources si tu as un doute sur l’origine du fichier.
 2. Lance l’installation. Environ 150 Mo sont téléchargés une fois. Ouvre ensuite l’atelier dans Chrome ou Edge. Laisse la console locale ouverte pendant la revue.
 3. Dans Bibliothèque, choisis Ajouter une vidéo. Indique le mouvement, la date et la charge en lb ou kg. L’atelier conserve une copie locale.
 4. La lecture commence au début de l’enregistrement. L’atelier cherche le disque et les montées du squat, du bench press et du deadlift sur ton PC. Observe la progression à droite des boutons de répétition. Vérifie que le point suit bien le disque. Si le suivi échoue, arrête la vidéo sur une image nette, clique sur **Suivre la barre** puis sur le centre du manchon ou du disque.
@@ -193,9 +196,9 @@ Pour reconstruire depuis l’archive de sources sous Windows x64, utilise Python
 ```powershell
 python -m champion_video.install
 python -m unittest discover -s tests -p "test_atelier*.py"
-node --test tests/video_annotations.mjs tests/video_bench.mjs tests/video_devices.mjs tests/video_load.mjs tests/video_metrics.mjs tests/video_review.mjs tests/video_studio.mjs
+node --test --test-concurrency=2 tests/video_annotations.mjs tests/video_bench.mjs tests/video_devices.mjs tests/video_load.mjs tests/video_metrics.mjs tests/video_review.mjs tests/video_studio.mjs
 python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/1.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/1.2.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

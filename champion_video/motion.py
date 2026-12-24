@@ -352,7 +352,7 @@ def follow(sequence, anchor, radius, fps):
         yield i, [round(nx, 2), round(ny, 2), round(float(quality), 3)]
 
 
-def track(path, info, anchors, lift, progress=lambda percent: None):
+def candidate_track(path, info, anchors, lift, progress=lambda percent: None):
     n = info["frames"]
     points = [None] * n
     anchors = sorted(anchors, key=lambda a: a["frame"])
@@ -373,10 +373,26 @@ def track(path, info, anchors, lift, progress=lambda percent: None):
                     progress(min(99, round(count*100/n)))
     if sum(p is not None for p in points) < min(n, info["fps"]*.4):
         raise ValueError("Suivi trop court. Choisis un détail plus contrasté.")
-    return dict(points=points, segments=segment(points, info, lift), anchors=anchors)
+    return dict(points=points, segments=candidate_segments(points, info, lift), anchors=anchors)
+
+
+def track(path, info, anchors, lift, progress=lambda percent: None):
+    result = candidate_track(path, info, anchors, lift, progress)
+    if lift == "bench":
+        from .bench_timing import refine_presses
+        result["segments"] = refine_presses(result["points"], info, result["segments"])
+    return result
 
 
 def segment(points, info, lift):
+    rows = candidate_segments(points, info, lift)
+    if lift == "bench":
+        from .bench_timing import refine_presses
+        return refine_presses(points, info, rows)
+    return rows
+
+
+def candidate_segments(points, info, lift):
     """Detect upward excursions with hysteresis, never equate them with IPF success."""
     pts = np.array(info["pts"])
     fps = info["fps"]

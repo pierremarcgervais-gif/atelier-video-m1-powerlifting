@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from champion_video import snapshots, trackers
+from champion_video import releases, snapshots, trackers
 from champion_video.notebook import Conflict
 from champion_video.tracker_table import table
 
@@ -228,13 +228,16 @@ class ReleaseCheckTest(unittest.TestCase):
         private = tempfile.TemporaryDirectory()
         self.addCleanup(private.cleanup)
         self.path = Path(private.name)
+        major, minor, patch_number = releases.version(releases.VERSION)
+        self.next_patch = f"{major}.{minor}.{patch_number + 1}"
+        self.next_minor = f"{major}.{minor + 1}.0"
 
     def check(self, action):
-        from champion_video import releases
         return releases.check(self.path, action)
 
-    @patch('champion_video.releases.latest', return_value="1.0.10")
+    @patch('champion_video.releases.latest')
     def test_explicit_choice_once_per_day(self, fetch):
+        fetch.return_value = self.next_patch
         self.assertFalse(self.check('startup')['enabled'])
         self.assertFalse(self.check('status')['available'])
         self.assertEqual(list(self.path.iterdir()), [])
@@ -256,21 +259,23 @@ class ReleaseCheckTest(unittest.TestCase):
 
     @patch('champion_video.releases.latest')
     def test_manual_no_opt_in_offline_and_recovery(self, fetch):
-        fetch.side_effect = ["0.9.0", OSError(), "1.0.0", "1.1.0"]
+        fetch.side_effect = ["1.0.0", OSError(), releases.VERSION, self.next_minor]
         older = self.check('manual')
         self.assertFalse(older['enabled'] or older['available'])
         offline = self.check('enable')
         self.assertFalse(offline['failed'])
         offline = self.check('manual')
         self.assertTrue(offline['failed'])
-        self.assertEqual(self.check('startup')['latest'], '0.9.0')
+        self.assertEqual(self.check('startup')['latest'], '1.0.0')
         same = self.check('manual')
         self.assertFalse(same['failed'] or same['available'])
+        self.assertEqual(same["current"], releases.VERSION)
         (self.path / 'release-check.json').write_text('{"enabled":true,"checked":99999999999}', 'utf8')
         self.assertTrue(self.check('startup')['available'])
 
-    @patch("champion_video.releases.latest", side_effect=["21.0.0", "1.0.0", "1.0.1"])
+    @patch("champion_video.releases.latest")
     def test_upgrade_keeps_consent_without_a_false_update(self, fetch):
+        fetch.side_effect = ["21.0.0", "1.1.0", self.next_patch]
         path = self.path / "release-check.json"
         path.write_text(json.dumps(dict(enabled=True, latest="21.0.0", checked=123450)), "utf8")
         with patch("champion_video.releases.time.time", return_value=123456):
@@ -282,7 +287,7 @@ class ReleaseCheckTest(unittest.TestCase):
             self.assertFalse(self.check("startup")["available"])
             self.assertFalse(self.check("manual")["available"])
             self.assertTrue(self.check("manual")["available"])
-            self.assertEqual(self.check("startup")["latest"], "1.0.1")
+            self.assertEqual(self.check("startup")["latest"], self.next_patch)
             self.assertEqual(fetch.call_count, 3)
 
     @patch('champion_video.releases.HTTPSConnection')

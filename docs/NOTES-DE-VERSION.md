@@ -1,6 +1,46 @@
-# Atelier vidéo M1 · 1.0.0
+# Atelier vidéo M1 · 1.2.0
 
-**1.0.0 · Première version de production.** La numérotation repart à 1 après la série de développement V21. Cette version réunit les améliorations des éditions intermédiaires. Garde ton installation actuelle. Avant de lancer le nouvel installateur, sauvegarde tes fiches dans **Validation** et mets tes originaux et tes exports à part.
+La 1.2.0 inclut les améliorations de la 1.1.0, diffusée uniquement en essai local.
+
+## 1.2.0 · Chronométrage des poussées au bench
+
+Au bench, l’atelier cherche la dernière image stable avant que la barre remonte et le premier sommet de la poussée. Si la barre bouge légèrement pendant une longue pause bras tendus, la fin de la poussée peut précéder le point le plus haut de la pause.
+
+Dans **Mesures**, choisis une répétition. Sous **Poussée**, clique sur **Début** puis sur **Fin** pour voir les deux images utilisées pour calculer la durée. Dans **Bench · Montées retenues**, clique sur la durée d’une pause en haut, puis sur **Revoir la descente** pour passer à la répétition suivante. Sur une fiche existante, utilise **Retester le comptage sans enregistrer** pour vérifier les propositions en conservant tes repères.
+
+Tu utilises RepOne ? Choisis la bonne série et vérifie l’ordre des répétitions. Dans **Toutes les montées → RepOne · Écarts de vitesse**, repère **Durée de poussée**. Clique sur l’écart maximal pour revoir la répétition concernée. Cette comparaison fonctionne même sans échelle. RepOne fournit une durée, sans situer séparément les deux images dans ta vidéo.
+
+### English 1.2.0
+
+Version 1.2.0 includes the changes from the local 1.1.0 preview.
+
+For bench presses, the app looks for the last steady frame before the bar starts rising and the first crest of the press. If the bar drifts during a long hold at arm’s length, the press may end before the highest point of that hold.
+
+In **Measurements**, choose a rep. Under **Press**, select **Start** and **End** to see the two frames used to calculate the duration. In **Bench · Counted presses**, select a top hold duration, then **Review descent** to move to the next rep. On a saved review, use **Recheck count without saving** to inspect the suggestions while keeping your markers.
+
+Using RepOne? Choose the matching set and check the rep order. Find **Press duration** under **All ascents → RepOne · Velocity differences**. Select the largest gap to review that rep. You can compare durations without a scale. RepOne gives you a duration without identifying the individual start and end frames in your video.
+
+## 1.1.0 · Édition locale
+
+Dans **Mesures → Bench · Montées retenues**, **Pauses en haut** signale les moments où la barre reste près du sommet pendant au moins une seconde avant de redescendre. Choisis une durée pour revoir le début de la pause, puis **Revoir la descente** pour retrouver la répétition suivante.
+
+L’atelier cherche ces pauses entre deux montées retenues, avec un disque visible et un suivi continu. Le temps affiché concerne la barre en haut du mouvement. Il ne mesure pas la pause sur la poitrine et ne confirme pas le verrouillage des coudes. Une perte de suivi peut empêcher l’affichage d’une pause.
+
+Sur les séries longues, l’atelier compare les images entre deux vues nettes du disque. S’il perd la barre, il peut reprendre le suivi en gardant une taille de disque plus constante. Sur barre vide, après une pause en haut, le compteur vérifie aussi dans quel ordre la barre est passée par les points bas et les points hauts. Si la barre sort du cadre ou disparaît derrière le rack, vérifie le nombre de répétitions sur la vidéo complète. Quand le suivi dans les deux sens confirme le mouvement sur un passage court, l’atelier peut rétablir le comptage. Si des points manquent, la vitesse de cette répétition reste indisponible.
+
+Dans **Mesures → Toutes les montées → RepOne · Écarts de vitesse**, compare la vitesse moyenne et le pic indiqués par RepOne avec les valeurs de la vidéo étalonnée. L’atelier présente à part les estimations fondées sur les autres répétitions. Pour chaque mesure, tu peux consulter l’écart absolu moyen, le biais et l’écart maximal. Clique sur ce dernier pour revoir la répétition concernée. La comparaison exige un suivi sans fragilité signalée, la bonne série RepOne et un nombre de répétitions identique.
+
+### English 1.1.0
+
+This local build is based on the 1.0.0 public release.
+
+In **Measurements → Bench · Counted presses**, **Top holds** highlights intervals when the bar stays near the top for at least one second before coming back down. Choose a duration to review the start of the hold, then **Review descent** to jump to the next rep.
+
+The app looks for holds between two counted presses when it can track the visible plate continuously. The time shown applies to the bar near the top. It does not measure the pause on the chest or confirm elbow lockout. A tracking gap can prevent a hold from appearing.
+
+During long sets, the app compares frames between two clear views of the plate. If it loses the bar, it can retry tracking with a more consistent plate size. After a top hold on an empty bar, the counter also checks the order of the low and high points between reps. If the bar leaves the frame or disappears behind the rack, check the count against the full video. If tracking a short segment forward and backward confirms the direction of motion, the app can restore the rep count. If tracking points are missing, velocity remains unavailable for that rep.
+
+Open **Measurements → All ascents → RepOne · Velocity differences** to compare mean and peak velocities from RepOne with those from calibrated video. Estimates based on the other reps appear separately. Each metric shows the mean absolute difference, bias and largest difference. Click the largest difference to revisit that rep. Comparison requires a track with no reliability warnings, a matching RepOne set and the same rep count.
 
 ## 1.0.0 · Bench
 

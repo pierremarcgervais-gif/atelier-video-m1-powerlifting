@@ -119,6 +119,47 @@ def bench_cycles(frames,thumbs,flow,info,bursts_,rows):
             return False
         d=image[b]-image[a]
         return float(d@delta) >= .48*math.sqrt(energy*float(d@d))
+    def after_hold(left,right):
+        # The whole-frame flow can cancel out when the legs move opposite
+        # the bar. Search the repeated poses only after a quiet upper hold.
+        # Require two descents and a single independently observed press.
+        if pts[right]-pts[left]<max(3.,3*duration) or phase[right]>.35:
+            return []
+        ups=np.flatnonzero((phase[left:right-1]<.60)&(phase[left+1:right]>=.60))+left+1
+        candidates=[]
+        for mid in ups:
+            lo=max(left,int(np.searchsorted(pts,pts[mid]-min(2.,1.6*duration))))
+            hi=min(right,int(np.searchsorted(pts,pts[mid]+min(1.3,duration))))
+            if lo>=mid or hi<=mid:
+                continue
+            start=lo+int(np.argmin(phase[lo:mid]))
+            top=mid+int(np.argmax(phase[mid:hi]))
+            if (phase[start]>.23 or phase[top]<.83 or pts[right]-pts[top]<.30
+                    or not .25<=pts[top]-pts[start]<=min(3.,2*duration)
+                    or not confirmed(start,top,left)):
+                continue
+            # No isolated phase spike, no cut, no second dip on the way up.
+            travel=np.diff(phase[start:top+1])
+            if (np.max(travel)>.43 or -np.minimum(travel,0).sum()>.20
+                    or np.maximum(motion[start:top],0).sum()<.20*scale
+                    or flow[start:top,1].sum()<.50*scale
+                    or -np.minimum(0,motion[top:right]).sum()<.50*scale):
+                continue
+            down=max(left,int(np.searchsorted(pts,pts[start]-min(2.5,1.8*duration))))
+            falling=np.flatnonzero(motion[down:start]<-.034*scale)
+            if not len(falling):
+                continue
+            begin=down+int(falling[0])
+            rest=max(left,int(np.searchsorted(pts,pts[begin]-1.2)))
+            if (pts[begin]-pts[rest]<1 or pts[start]-pts[begin]<.24
+                    or np.min(phase[rest:begin+1])<.55
+                    or np.ptp(phase[rest:begin+1])>.22
+                    or -np.minimum(0,motion[begin:start]).sum()<.42*scale):
+                continue
+            candidates.append(dict(start=int(frames[begin]),bottom=int(frames[start]),
+                                   push=int(frames[start]),top=int(frames[top]),status="review"))
+        return candidates
+
     out=[]
     for row in rows:
         a,b=ix[row["push"]],ix[row["top"]]
@@ -145,6 +186,8 @@ def bench_cycles(frames,thumbs,flow,info,bursts_,rows):
                 high_start=left+int(np.argmax(phase[left:start]))
                 extra.append(dict(start=int(frames[high_start]),bottom=int(frames[start]),
                                   push=int(frames[start]),top=int(frames[e]),status="review"))
+            if not extra:
+                extra=after_hold(left,a)
             if len(extra)==1:
                 out.extend(extra)
                 row=dict(row,start=max(row["start"],extra[0]["top"]))

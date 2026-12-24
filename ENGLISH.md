@@ -1,31 +1,31 @@
-# M1 Video Workshop · 1.0.0
+# M1 Video Workshop · 1.2.0
 
-**Review squats, bench presses and deadlifts on your Windows PC.** Align two reps at the start of the drive, see where the bar slows down and leave a note for your next session.
+**Review squats, bench presses and deadlifts on your PC.** Compare two reps at the same point in time, see where the bar slows down and leave notes for your next session.
 
-**[Download 1.0.0 for Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.0.0/Cadeau-de-Noel-Atelier-Video-M1-1.0.0.zip)** · [Release files and checksums](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.0.0) · [Français](README.md)
+**[Download 1.2.0 for Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.2.0/Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip)** · [Release files and checksums](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.2.0) · [Français](README.md)
 
 Free official releases · English and French · No account · Local analysis · GPL-3.0-only
 
-> **Already on V21?** The first production release, 1.0.0, follows the development versions. [Upgrade in place](#upgrading-from-v21).
+## What’s new in 1.2.0
 
-![A simulated comparison. At 0.620 seconds one rep has reached 68% of its rise and the other 40%.](docs/Studio.png)
+For bench presses, the app looks for the last steady frame before the bar starts rising and the first crest of the press. If the bar drifts during a long hold at arm’s length, the press may end before the highest point of that hold.
 
-## Getting started
+In **Measurements**, choose a rep. Under **Press**, select **Start** and **End** to see the two frames used to calculate the duration. In **Bench · Counted presses**, select a top hold duration, then **Review descent** to move to the next rep. On a saved review, use **Recheck count without saving** to inspect the suggestions while keeping your markers.
 
-1. Download the full ZIP above. The GitHub “Source code” downloads are for rebuilding the app.
-2. The Windows installer is **unsigned**. Keep Windows protections enabled and [verify the download](docs/SIGNATURE.md). If you are unsure where the file came from, stop before running it.
-3. Choose **Extract all**, open **BIENVENUE.html** and run **Atelier-Video-M1-1.0.0-Windows-x64.exe** from the extracted folder. The installer is in French. Choose **Installer**, then **Ouvrir**. The first installation downloads and checks about 150 MB of components.
-4. In Chrome or Edge, choose **English** in the app header. Try the simulated plate in the library, then open **Studio → Bar paths**. Move the slider to 0.620 seconds and click a percentage to see the corresponding frame. **Pace** shows time spent in each quarter of the rise.
+Using RepOne? Choose the matching set and check the rep order. Find **Press duration** under **All ascents → RepOne · Velocity differences**. Select the largest gap to review that rep. You can compare durations without a scale. RepOne gives you a duration without identifying the individual start and end frames in your video.
 
-## Upgrading from V21
+## Install this copy
 
-**Why 1.0.0 after 21.0.0?** Production numbering starts at 1. This release builds on V21 and includes the changes made since that release. The public V21 app cannot notify you of the switch. Download the new installer from this page.
+1. **Already using the app?** Keep your installation. Create and verify a backup under **Validation**. Save copies of the private backup, original videos and exports separately. Wait for saving to finish, then close the app and console.
+2. Download the ZIP `Cadeau-de-Noel-Atelier-Video-M1-1.2.0.zip`. The Windows x64 installer is **unsigned**. Keep Windows protections enabled and [verify the file](docs/SIGNATURE.md) first. If you are unsure where it came from, stop before opening it.
+3. Select **Extract all**. Open **BIENVENUE.html** in the extracted folder and select **English**. Run `Atelier-Video-M1-1.2.0-Windows-x64.exe`. The installer is in French. Choose **Installer** (Install) or **Mettre à jour** (Update), then **Ouvrir** (Open). A first installation downloads and checks about 150 MB of components.
+4. Use the same Windows account to keep your library in `%LOCALAPPDATA%\AtelierVideoM1`. Open your usual shortcut and choose **English** in the app header. Check **1.2.0** under **Menu → About**. Review a familiar set, its notes and any tracker readings.
 
-**Do I need to uninstall V21?** Keep your existing installation. Back up your records under **Validation**, copy your original videos and exports separately, wait for saving to finish and close the app and its console. Run the installer from the newly extracted ZIP using the same Windows account. Choose **Mettre à jour** (Update). It reuses `%LOCALAPPDATA%\AtelierVideoM1`.
+The optional update check in **Menu → About** uses public GitHub releases. Startup checks are off by default. The app never installs updates automatically.
 
-**How do I check the upgrade?** Reopen your usual shortcut, check **1.0.0** in **Menu → About** and review a familiar set, its notes and any tracker readings. If you still see the previous version, make sure its console has closed before reopening the app.
+Try the simulated plate in your library. Open **Studio → Bar paths** and move the slider to 0.620 seconds to compare the ascents.
 
-**How do I check for future releases?** Open **Menu → About**. Startup checks are optional and off by default. If enabled, the app checks GitHub at most once every 24 hours. GitHub sees your IP address. Training data stays on your computer. You decide when to download and install each update.
+![Two simulated bar paths](docs/Studio.png)
 
 ## Long bench sets
 

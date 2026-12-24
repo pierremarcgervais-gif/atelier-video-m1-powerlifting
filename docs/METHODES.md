@@ -8,6 +8,14 @@ Le compteur propose des passages à partir de la vidéo. Vérifie le début de l
 
 Quand une barre vide ou un cadrage serré empêche un suivi fiable du centre, un cercle ambré ou le bord du disque peut aider à parcourir la vidéo. Ces repères n’alimentent ni la distance ni la vitesse. Une vitesse exige un tracé vérifié et une échelle adaptée.
 
+## Départ et fin de la poussée au bench
+
+L’atelier utilise les positions du disque et les horodatages de la vidéo pour affiner les limites de chaque poussée proposée. Il cherche la fin de l’arrêt en bas et le premier sommet en haut. Si le suivi manque de continuité ou de confiance, les limites initiales restent en place. L’affinage ne consulte aucune mesure RepOne et ne change pas le nombre de répétitions.
+
+Vérifie sur la vidéo le moment où la barre quitte la poitrine et celui où elle cesse de monter. Un maintien bras tendus peut durer plusieurs secondes avant la descente suivante. Inclus seulement la montée dans le temps de poussée. Pour une même hauteur parcourue, inclure une partie de cette attente réduit la vitesse moyenne calculée.
+
+Si le disque disparaît, si la caméra bouge ou si le passage commence hors cadre, laisse la mesure en attente. Le mouvement observé à une extrémité de la barre ne permet pas de conclure que les deux coudes étaient verrouillés. Pour comparer avec un capteur, vérifie d’abord la série, l’ordre des répétitions et l’échelle. Même avec une durée voisine, les appareils peuvent avoir repéré des images de départ et de fin différentes.
+
 ## Exporter les vitesses
 
 - [Vitruve Athlete](https://support.vitruve.fit/how-to-export-the-training-history-1) propose un CSV par exercice et par journée. [Vitruve Teams](https://support.vitruve.fit/export-training-history-vitruve-teams) propose CSV ou Excel selon la formule.
@@ -88,6 +96,14 @@ Les comparaisons s’appuient sur les fonctions décrites par [Stance](https://s
 Les différences entre athlètes et mouvements justifient un profil individuel. Voir [Helms et coll. sur le RPE et la vitesse des trois mouvements](https://pubmed.ncbi.nlm.nih.gov/27243918/) et [la revue des prédictions de 1RM par la relation charge-vitesse](https://pubmed.ncbi.nlm.nih.gov/37493929/). Ces publications ne valident pas les coefficients de cette application.
 
 ## English summary
+
+### Bench press timing
+
+The app uses plate positions and video timestamps to refine each proposed press. It looks for the end of the pause at the bottom and the first crest at the top. Gaps or low tracking confidence can leave the original markers in place. This refinement uses no RepOne readings and does not change the rep count.
+
+Review the frame where the bar leaves the chest and the frame where it stops rising. A top hold may last several seconds before the next descent. Count only the ascent when timing the press. For the same bar travel, including part of that hold lowers the measured mean velocity.
+
+If the plate disappears, the camera moves or the rep starts out of frame, leave the measurement unconfirmed. Following one end of the bar cannot establish lockout at both elbows. For a tracker comparison, check the set, rep order and scale first. Similar durations can still correspond to different start and end frames.
 
 Check each suggested start and top, especially around unracking and reracking. Short intervals do not count as complete reps. An accurate total does not guarantee accurate timing. The amber sleeve ring and upper rim cues support navigation only. Use a verified centre trace and scale for video speed.
 

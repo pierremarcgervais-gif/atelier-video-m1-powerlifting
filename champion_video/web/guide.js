@@ -74,7 +74,7 @@ export function guide({openModal,btn,close,personal}){
  const tour=(i=0)=>{
   const deck=slides(),[chapter,name,body,tip]=deck[i],last=i===deck.length-1;
   openModal(l('Visite guidée','Guided tour')+'   ·   '+(i+1)+' / '+deck.length,`<div id="tour">
-   <div class="tourTop"><span>${logo()} 1.0.0</span><button id="tourLanguage">${l('English','Français')}</button></div>
+   <div class="tourTop"><span>${logo()} 1.2.0</span><button id="tourLanguage">${l('English','Français')}</button></div>
    ${illustration(i)}<div class="kicker">${chapter}</div><h2>${name}</h2><p>${body}</p><div class="tip">${tip}</div>
    <div class="tourProgress">${deck.map(([ch],n)=>`<button title="${ch}" aria-label="${ch}" data-page="${n}" class="${i===n?'activeStep':''}"></button>`).join('')}</div>
    <div class="tourFoot">${last&&!personal?btn('demo',l('Essayer la simulation','Try the simulation')):btn('close',l('Passer','Skip'),'','quiet')}
@@ -90,10 +90,10 @@ export function guide({openModal,btn,close,personal}){
   next.focus({preventScroll:true});record();
  };
  const menu=()=>{openModal(l('Aide et à propos','Help and about'),`<div class="about">
-  <div class="aboutTitle">${logo()}<div><strong>${l('Atelier vidéo M1','M1 Video Workshop')}</strong><small>Version 1.0.0 · Windows x64</small></div></div>
+  <div class="aboutTitle">${logo()}<div><strong>${l('Atelier vidéo M1','M1 Video Workshop')}</strong><small>Version 1.2.0 · Windows x64</small></div></div>
   ${btn('devices',l('Paramètres · Capteur de vélocité','Settings · Velocity tracker'),'','deviceSettings')}
   <div class="menuList">${btn('tour',l('Visite guidée','Guided tour')+' ↗','','primary')}${btn('manual',l('Aide et raccourcis','Help and shortcuts'))}
-   ${btn('readme',l('README · Mode d’emploi','README · User guide'))}${btn('whatsnew',l('Nouveautés de la 1.0.0','What’s new in 1.0.0'))}</div>
+   ${btn('readme',l('README · Mode d’emploi','README · User guide'))}${btn('whatsnew',l('Nouveautés de la 1.2.0','What’s new in 1.2.0'))}</div>
   ${btn('ipf-example',l('Essayer les feux IPF · Exemple fictif','Try the IPF lights · Practice case'))}
   <h3>${l('À propos','About')}</h3>
   <section class="releasePanel">
@@ -114,7 +114,11 @@ export function guide({openModal,btn,close,personal}){
  };
  const page=changes=>{
   const blocks=changes?[
-   [l('1.0.0 · Première version de production','1.0.0 · First production release'),l('La numérotation repart à 1 après la série 21. Tu conserves tes vidéos, tes notes et tes réglages en installant la mise à jour dans le même dossier.','Version numbering restarts at 1 after the 21 series. Update in the same folder to keep your videos, notes and settings.')],
+   [l('1.2.0 · Début et fin de la poussée','1.2.0 · Press start and end'),l('Dans Mesures, sélectionne une répétition de bench. Début et Fin ouvrent les images qui bornent sa durée. Le suivi distingue un départ progressif, un ralentissement et le maintien en haut. Le tracé doit être continu.','In Measurements, select a bench rep. Start and End open the two frames used for its duration. Tracking distinguishes a gradual start, a sticking point and a top hold. A continuous path is required.')],
+   [l('Durée et RepOne','Duration and RepOne'),l('Dans Toutes les montées, ouvre RepOne · Écarts de vitesse. Le bouton du plus grand écart de durée te ramène à la répétition à revoir. Une durée peut être comparée même sans échelle. Pour une fiche déjà enregistrée, utilise Retester le comptage sans enregistrer.','Under All ascents, open RepOne · Velocity differences. Select the largest duration gap to revisit that press. Comparing durations requires no scale. For a saved review, use Recheck count without saving.')],
+   [l('1.1.0 · Pauses en haut au bench','1.1.0 · Bench top holds'),l('Dans Mesures, clique sur la durée pour revoir une pause, puis sur Revoir la descente. Le disque doit rester visible près du sommet au moins une seconde entre deux montées. Vérifie toi-même la position des coudes.','In Measurements, select the duration to revisit a hold, then Review descent. The plate must stay visible near the top for at least one second between presses. Check elbow position yourself.')],
+   [l('Suivi du disque','Plate tracking'),l('Le suivi vérifie le centre du disque de part et d’autre des changements de direction. Sur barre vide, le compteur recherche aussi une montée après un long arrêt en haut. Utilise les repères pour vérifier la reprise.','Tracking checks the plate center on both sides of a change in direction. For empty bars, the counter also looks for a press after a long top hold. Review the cues to check the restart.')],
+   [l('RepOne · Écarts de vitesse','RepOne · Velocity differences'),l('Dans Mesures, sous Toutes les montées, compare les moyennes et les pics. Clique sur le plus grand écart pour revoir la répétition. La vidéo étalonnée et les estimations avec les autres répétitions sont présentées séparément.','In Measurements, under All ascents, compare means and peaks. Select the largest difference to review that rep. Scaled video and estimates based on other reps are shown separately.')],
    [l('Bench · Séries longues','Bench · Long sets'),l('Dans Mesures, vérifie les montées courtes et les reprises. Les repères du manchon sur barre vide servent à retrouver les passages. Reteste le comptage sans modifier une fiche existante.','In Measurements, check short presses and second efforts. Empty-bar sleeve cues help locate each press. Recheck the count without changing an existing review.')],
    [l('21.0.4 · Manchon et cadrage','21.0.4 · Sleeve and framing'),l('Sur une barre sans disque, cherche le cercle ambré près du sommet. Dans Mesures, retrouve les images où le manchon réapparaît. Si le centre sort du cadre au deadlift, le bord supérieur peut aider à repérer la montée. Vérifie les temps proposés. Ces indices ne donnent aucune vitesse vidéo.','With an empty bar, look for the amber ring near the top. In Measurements, jump to frames where the sleeve is visible again. If the hub leaves the frame on deadlift, the upper rim can help locate the pull. Check the suggested times. These cues do not provide video velocity.')],
    [l('21.0.3 · Vue de profil','21.0.3 · Side view'),l('Si le centre du disque disparaît ou si la barre est vide, vérifie les passages proposés. Un repérage approximatif sert uniquement à naviguer dans la série.','If the hub leaves the frame or the bar is empty, check the suggested intervals. Approximate cues are for navigation only.')],
@@ -138,8 +142,8 @@ export function guide({openModal,btn,close,personal}){
    [l('Du motif à l’image','From a reason to its frame'),l('Clique sur le motif. Vérifie le tracé du disque ou la position estimée des articulations. Un corps masqué, une seule extrémité de barre ou un mauvais angle limitent la mesure.','Select a reason to review the plate path or the estimated joints. Occlusion, a single plate or a poor angle limit the measurement.')],
    [l('Ta revue reste séparée','Your own review'),l('Place les commandes entendues. L’outil compare ces repères aux mouvements détectés. Tes choix, tes notes et RepOne restent indépendants et le compte rendu distingue les deux lectures.','Mark the commands you hear. The app checks their timing against the detected movements. Your choices, notes and RepOne remain separate and the report distinguishes both reviews.')]
   ]:slides().map(([ch,name,body,tip])=>[ch+' · '+name,body+' '+tip]);
-  openModal(changes?l('Nouveautés · 1.0.0','What’s new · 1.0.0'):'README · '+l('Atelier vidéo M1','M1 Video Workshop'),`<div class="stack helpText">${blocks.map(([name,text])=>`<div><h3>${name}</h3><p>${text}</p></div>`).join('')}
-  ${changes?'':`<p>${l('Pour protéger tes données, fais une sauvegarde dans Validation avant une mise à jour et garde tes originaux séparément. La sauvegarde ne contient pas les vidéos.','Back up in Validation before upgrading and keep originals separately. Backups do not contain videos.')}</p>${link(language()==='en'?root+'/blob/v21.0.0/ENGLISH.md':root+'/tree/v21.0.0',l('Guide public 21.0.0 sur GitHub','Public 21.0.0 guide on GitHub'))}`}
+  openModal(changes?l('Nouveautés · 1.2.0','What’s new · 1.2.0'):'README · '+l('Atelier vidéo M1','M1 Video Workshop'),`<div class="stack helpText">${blocks.map(([name,text])=>`<div><h3>${name}</h3><p>${text}</p></div>`).join('')}
+  ${changes?'':`<p>${l('Pour protéger tes données, fais une sauvegarde dans Validation avant une mise à jour et garde tes originaux séparément. La sauvegarde ne contient pas les vidéos.','Back up in Validation before upgrading and keep originals separately. Backups do not contain videos.')}</p>${link(language()==='en'?root+'/blob/main/ENGLISH.md':root,l('Guide public sur GitHub','Public guide on GitHub'))}`}
   ${btn('help',l('Retour au menu','Back to menu'))}</div>`);
  };
  return {menu,tour,page,first(){try{if(localStorage.getItem(stamp))return}catch{}tour()}};
