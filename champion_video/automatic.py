@@ -13,15 +13,27 @@ from .motion import track, segment, refine
 from .media import read_json, save_json
 
 automatic_lifts = ("bench", "squat", "deadlift")
-ALGORITHM = "sbd-1.1"
+ALGORITHM = "sbd-1.4"
 _guard = threading.Lock()
 _active = {}
 
 
 def cached(folder, info, lift):
     result = read_json(folder/"auto.json", {})
-    if result.get("algorithm") == ALGORITHM and result.get("sha") == info["sha"] and result.get("lift") == lift:
+    # Keep previous proposals used in existing reviews and sensor calibration.
+    if result.get("sha") != info["sha"] or result.get("lift") != lift:
+        return None
+    version = result.get("algorithm")
+    if version == ALGORITHM:
         return result
+    if version=="sbd-1.3" and lift!="bench":
+        return result
+    # Archived reference proposals predate the profile search. Recompute
+    # transient 1.2 proposals, which do not store independent ring sightings.
+    if version=="sbd-1.1" and result.get("segments"):
+        from .profile_search import at_lower_edge
+        if lift!="deadlift" or not at_lower_edge(result,info):
+            return result
     return None
 
 
@@ -176,11 +188,51 @@ def circles(gray):
     return out[:7]
 
 
-def scan(path, info, progress=lambda n: None):
+class SceneMotion:
+    """Reject repeated whole-frame bobs that look like bar travel.
+
+    Measure two textured strips away from the lifter. Both strips must
+    move by the same signed amount on several sampled frames.
+    """
+    def __init__(self):
+        self.last = None
+        self.up = self.down = self.pairs = 0
+
+    def add(self, gray):
+        thumb = cv2.resize(gray, (120, 160), interpolation=cv2.INTER_AREA)
+        prev, self.last = self.last, thumb
+        if prev is None:
+            return
+        self.pairs += 1
+        changes = []
+        for x in (2, 96):
+            ref = prev[30:130, x+2:x+20]
+            if ref.std() < 6:
+                return
+            region = thumb[:, x:x+22]
+            matches = cv2.matchTemplate(region, ref, cv2.TM_CCOEFF_NORMED)
+            _, peak, _, (_, y) = cv2.minMaxLoc(matches)
+            if peak < .88 or abs(y-30) < 4 or peak < matches[30,2]+.08:
+                return
+            changes.append(y-30)
+        if abs(changes[0]-changes[1]) <= 2:
+            if changes[0] > 0:
+                self.down += 1
+            else:
+                self.up+=1
+
+    @property
+    def repeated(self):
+        return min(self.up,self.down) >= 2 and self.up + self.down >= .30*self.pairs
+
+
+def scan(path, info, progress=lambda n: None, scene=None):
     n = info['frames']
     step = max(1,round(info['fps']/5),math.ceil(n/500))
     hits = []
     for i, gray in luma(path, step):
+        if scene is not None:
+            scene.add(gray)
         for x,y,r in circles(gray):
             hits.append((i,x,y,r))
         progress(round(i/n*44))
@@ -260,7 +312,19 @@ def run(path, info, lift, progress=lambda n:None, hits=None):
     if lift not in ("squat","bench","deadlift"):
         raise ValueError("Indique d’abord le mouvement de la série.")
     if hits is None:
-        hits = scan(path,info,progress)
+        scene = SceneMotion()
+        hits = scan(path,info,progress,scene)
+        if scene.repeated:
+            progress(99)
+            return None
+    from .profile_search import recover
+    primary = _primary(path, info, lift, lambda n: progress(44+int((n-44)*.5)), hits)
+    result = recover(path,info,lift,hits,primary,lambda n:progress(72+int(n*.27)))
+    progress(99)
+    return result
+
+
+def _primary(path,info,lift,progress,hits):
     groups = candidates(hits,info,lift)
     if not groups:
         return None

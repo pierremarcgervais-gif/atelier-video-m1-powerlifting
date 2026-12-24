@@ -1,14 +1,98 @@
-<!doctype html><html lang="fr-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Atelier vidéo M1 · 21.0</title><style>body{font:17px/1.6 system-ui;color:#edf3f7;background:#10171c;max-width:800px;margin:7vh auto;padding:0 24px}h1{font-size:clamp(32px,6vw,60px);letter-spacing:-1px}b,h2{color:#c1ed79}a{color:#9bdeff}small{color:#bed2dc}</style>
-<b>M1 &nbsp; / &nbsp; WINDOWS X64 &nbsp; / &nbsp; 21.0</b><h1>Où ta barre ralentit-elle ?</h1>
-<p>Extrais le ZIP puis lance <strong>Atelier-Video-M1-21.0.0-Windows-x64.exe</strong>. L’installation vérifie et télécharge les composants. L’installateur est non signé. Garde tes vidéos originales à part et effectue une sauvegarde avant la mise à jour.</p>
-<h2>Deux répétitions, un seul tracé</h2>
-<p>Dans la bibliothèque, choisis <strong>Essayer la simulation</strong>. Ouvre <strong>Studio → Trajectoires</strong>. Avance le curseur à 0,620 s. Une répétition est à 68 % de sa montée, l’autre à 40 %. Essaie ensuite <strong>Rythme</strong> et <strong>Partager</strong>.</p>
-<img src="Studio.png" style="width:100%;border-radius:12px" alt="Deux répétitions du disque virtuel au même instant">
-<h2>Zoome sur le geste</h2><p>Double-clique sur le disque puis fais glisser l’image. Maj + molette règle le zoom. Clique sur 1× pour voir tout le mouvement.</p>
-<p><strong>Menu → Paramètres · Capteur de vélocité</strong> permet de choisir Vidéo seule ou ton appareil. Dans Mesures, vérifie les répétitions et associe la série filmée.</p>
-<h2>Feux IPF expérimentaux</h2><p>Dans le menu de l’atelier, choisis « Essayer les feux IPF ». Passe du squat au bench, puis choisis « Suivi perdu ». Chaque feu explique les limites de la vue. L’outil est expérimental.</p>
-<img src="Feux.png" style="width:100%;border-radius:12px" alt="Exemple fictif de feu rouge et de carte bleue pour un recul de la barre au squat">
-<p><a href="README.md">Mode d’emploi</a> · <a href="NOTES-DE-VERSION.md">Nouveautés</a> · <a href="METHODES.md">Méthodes</a></p>
-<h2>Getting started</h2><p>Double-click to zoom and drag to pan. Choose Video only or your tracker in Menu → Settings. Link the filmed set in Measurements.</p><p>Extract the ZIP. Run the unsigned Windows installer, select Installer, then Ouvrir, switch the language to English and open the practice case in the Help menu. Try the simulated plate under Library and open Studio to compare two reps. Back up existing analyses and originals before upgrading.</p>
-<small>© 2026 pierremarcgervais-gif · GPL-3.0-only · Versions officielles gratuites</small></html>
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Atelier vidéo M1 · 1.0.0 · Installation</title>
+<style>
+:root {color-scheme:dark;--text:#eaf2f7;--muted:#b4c4cf;--lime:#c8f661;--panel:#18222c;--edge:#33424e;--blue:#aadfff}
+* {box-sizing:border-box}
+body {max-width:1060px;margin:auto;padding:26px 5vw 60px;background:#10161d;color:var(--text);font:16px/1.56 system-ui,sans-serif}
+header, nav {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header {border-bottom:1px solid var(--edge);padding-bottom:18px;letter-spacing:.12em;font-size:.85rem;margin-bottom:18px}
+header strong {color:var(--lime);font-size:1.09rem}
+h1 {font-size:clamp(2rem,4vw,3.4rem);font-weight:730;line-height:1.12;letter-spacing:-.04em;max-width:24ch;margin:24px 0 10px}
+h2 {font-size:1.31rem;line-height:1.24;letter-spacing:-.02em;margin:0 0 10px}
+p {max-width:78ch;margin:8px 0 12px}
+p,li,footer,header,figcaption {color:var(--muted)}
+a {color:var(--blue);text-underline-offset:3px}
+a:hover {color:var(--lime)}
+b,strong {color:var(--text)}
+code {overflow-wrap:anywhere;font:600 .91em/1.45 ui-monospace,monospace;color:var(--lime)}
+label {cursor:pointer;border:1px solid var(--edge);border-radius:9px;padding:6px 13px;margin-right:8px;display:inline-block}
+input {position:absolute;opacity:0;width:1px;height:1px}
+input:focus-visible+label {outline:2px solid var(--blue);outline-offset:3px}
+input:checked+label {background:var(--lime);color:#14210a;font-weight:630}
+#fr:checked~#en-text,#en:checked~#fr-text {display:none}
+.grid {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+article {padding:20px 22px;border:1px solid var(--edge);border-radius:15px;background:var(--panel)}
+ol {padding:0 0 0 1.35em;margin:6px 0}
+li::marker {color:var(--lime);font-weight:670}
+li+li {margin-top:12px}
+figure {margin:20px 0}
+img {width:100%;height:auto;display:block;border-radius:14px}
+figcaption,footer {font-size:.9rem}
+figcaption {margin-top:10px}
+footer {margin-top:22px;border-top:1px solid var(--edge);padding-top:16px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}article{padding:16px}body{padding:16px 18px 36px}}
+</style>
+</head>
+<body>
+<header><strong>ATELIER VIDÉO M1</strong><span>1.0.0 &nbsp; / &nbsp; WINDOWS X64</span></header>
+<input type="radio" name="lang" id="fr" checked><label for="fr">Français</label>
+<input type="radio" name="lang" id="en"><label for="en" lang="en">English</label>
+<section id="fr-text">
+<h1>Revois ta série, une répétition à la fois.</h1>
+<p>Squat, bench et deadlift sur ton PC. L’application est gratuite et fonctionne sans compte.</p>
+<div class="grid">
+<article><h2>Première installation</h2>
+<ol>
+<li>Choisis <strong>Extraire tout</strong> dans Windows. L’installateur est <strong>non signé</strong>. Garde les protections de Windows actives. <a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/blob/v1.0.0/docs/SIGNATURE.md">Vérifie le fichier</a> avant de le lancer.</li>
+<li>Dans le dossier extrait, lance <code>Atelier-Video-M1-1.0.0-Windows-x64.exe</code>. Choisis <strong>Installer</strong>. Prévois environ 150 Mo de téléchargements.</li>
+<li>Clique sur <strong>Ouvrir</strong>. Utilise Chrome ou Edge et garde la fenêtre de commande ouverte pendant ta séance.</li>
+</ol></article>
+<article><h2>Tu as déjà la V21 ?</h2>
+<p>La 1.0.0 est la première édition de production. Elle prend la suite de la V21.</p>
+<ol>
+<li>Sauvegarde tes fiches dans <strong>Validation</strong>. Copie tes vidéos et tes exports à part. Ferme l’atelier et sa fenêtre de commande.</li>
+<li>Garde ton installation. Vérifie puis lance le nouvel installateur sur le même compte Windows. Choisis <strong>Mettre à jour</strong>.</li>
+<li>Rouvre ton raccourci et vérifie la version dans <strong>Menu → À propos</strong>.</li>
+</ol></article>
+</div>
+<h2>Compare deux montées</h2>
+<p>Dans la bibliothèque, choisis <strong>Essayer la simulation</strong>. Ouvre <strong>Studio → Trajectoires</strong> et déplace le curseur à 0,620 s. Les disques suivent le même chemin à des vitesses différentes.</p>
+<figure><img src="Studio.png" alt="À 0,620 s les deux répétitions simulées ont atteint 68 % et 40 % de leur montée."><figcaption>Dans Rythme, un bloc plus large indique davantage de temps dans ce quart de la montée.</figcaption></figure>
+<h2>Vérifie ta première série de bench</h2>
+<p>Dans <strong>Mesures</strong>, revois la première et la dernière répétition ainsi que les passages courts. Utilise <strong>Retester le comptage sans enregistrer</strong> pour essayer de nouveaux repères sans modifier une fiche.</p>
+<p>Un cercle ambré indique un manchon probable. Une vitesse vidéo demande un tracé fiable et une échelle vérifiée. Les alertes IPF sont expérimentales.</p>
+<nav><a href="README.md">Mode d’emploi</a><a href="NOTES-DE-VERSION.md">Nouveautés</a><a href="METHODES.md">Méthodes</a></nav>
+</section>
+<section id="en-text" lang="en">
+<h1>Review your set, one rep at a time.</h1>
+<p>Squat, bench and deadlift on your PC. Official releases are free and require no account.</p>
+<div class="grid">
+<article><h2>First installation</h2>
+<ol>
+<li>Choose <strong>Extract all</strong> in Windows. The installer is <strong>unsigned</strong>. Keep Windows protections enabled. <a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/blob/v1.0.0/docs/SIGNATURE.md">Verify the download</a> before running it.</li>
+<li>In the extracted folder, run <code>Atelier-Video-M1-1.0.0-Windows-x64.exe</code>. Choose <strong>Installer</strong> (Install). Allow about 150 MB of downloads.</li>
+<li>Choose <strong>Ouvrir</strong> (Open). Use Chrome or Edge and select <strong>English</strong> in the app. Keep the console open during your session.</li>
+</ol></article>
+<article><h2>Already on V21?</h2>
+<p>Version 1.0.0 is the first production release and follows V21.</p>
+<ol>
+<li>Back up your records in <strong>Validation</strong>. Copy videos and exports separately. Close the app and console.</li>
+<li>Keep your installation. Verify and run the new installer using the same Windows account. Choose <strong>Mettre à jour</strong> (Update).</li>
+<li>Reopen your usual shortcut and check the version under <strong>Menu → About</strong>.</li>
+</ol></article>
+</div>
+<h2>Compare two ascents</h2>
+<p>Try the simulated plate in your library. Go to <strong>Studio → Bar paths</strong> and move the slider to 0.620 seconds. Both plates follow the same path at different speeds.</p>
+<figure><img src="Studio.png" alt="At 0.620 seconds the two simulated plates have risen to 68% and 40% of their respective final heights."><figcaption>Under Pace, a wider block indicates more time spent in that quarter of the ascent.</figcaption></figure>
+<h2>Check your first bench set</h2>
+<p>In <strong>Measurements</strong>, check the first rep, the last rep and any short intervals. Choose <strong>Recheck count without saving</strong> to try new timings while keeping your review intact.</p>
+<p>An amber ring marks a possible sleeve. Video velocity requires reliable tracking and a verified scale. IPF alerts are experimental.</p>
+<nav><a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/blob/v1.0.0/ENGLISH.md">English guide</a><a href="METHODES.md#english-summary">Methods</a><a href="https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.0.0">Release</a></nav>
+</section>
+<footer>© 2026 pierremarcgervais-gif · <a href="LICENSE.txt">GPL-3.0-only</a> · <a href="ENGAGEMENT.md">Gratuité / Free releases</a></footer>
+</body></html>

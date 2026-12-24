@@ -1,0 +1,21 @@
+/* SPDX-FileCopyrightText: 2026 pierremarcgervais-gif */
+/* SPDX-License-Identifier: GPL-3.0-only */
+.socialPanel{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);gap:19px;align-items:start}
+.socialMedia,.socialSettings{display:grid;gap:9px;min-width:0}
+.socialCanvas{position:relative;border-radius:10px;overflow:hidden;height:clamp(180px,32vh,340px);display:grid;place-items:center;background:repeating-conic-gradient(#101418 0 25%,#151a1e 0 50%) 0 / 18px 18px}
+#socialFrame{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.socialCanvas[aria-busy=true] img{opacity:.48}
+#socialWait{position:absolute;background:#14191fdd;color:var(--ink);padding:6px 12px;border-radius:6px;font-size:12px}
+#socialTime{font:12px var(--mono);color:var(--ink)}
+#socialInfo{font-size:12px;min-height:17px}
+.socialPanel input[type=range]{margin:5px 0;padding:0;accent-color:var(--a);cursor:pointer}
+.socialToggles{display:grid;gap:6px}
+.socialToggles label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);cursor:pointer}
+.socialToggles input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--a)}
+.socialPanel button{white-space:normal}
+#socialCenter{padding:2px 5px;font-size:12px}
+#socialPan{display:grid;gap:5px}
+.socialHint,.socialPrivacy,#socialError{font-size:12px;line-height:1.48;color:var(--muted)}
+#socialError{color:var(--warn)}
+.socialPrivacy{padding-bottom:12px;border-bottom:1px solid var(--stroke);margin:3px 0}
+@media (max-width:620px){.socialPanel{grid-template-columns:1fr;gap:10px}.socialCanvas{height:29vh}}

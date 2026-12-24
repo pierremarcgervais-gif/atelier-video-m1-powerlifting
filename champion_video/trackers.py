@@ -10,7 +10,7 @@ from .media import read_json, save_json
 from .notebook import LOCK, Conflict, load_state, matched_sensor, check
 
 NAMES = {"none": "", "repone": "RepOne", "vitruve": "Vitruve", "gymaware": "GymAware",
-         "stance": "STANCE", "other": "VBT"}
+         "stance": "STANCE", "flex": "FLEX", "enode": "Enode", "other": "VBT"}
 EXTERNAL = set(NAMES) - {"none", "repone"}
 
 

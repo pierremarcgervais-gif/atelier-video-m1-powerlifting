@@ -45,6 +45,10 @@ def make_demo(file):
         ("Disque",794,325,.8,(175,178,178)),("450 mm",791,376,1.13,(245,244,240)),
         ("2 montees   /   60 images par seconde",60,669,.68,(175,178,178))]:
         cv2.putText(base,label,(x,y),cv2.FONT_HERSHEY_SIMPLEX,scale,color,2,cv2.LINE_AA)
+    # The 50% coverage contour defines the nominal 200 px diameter. Rasterizing
+    # the outside of an inclusive, filled OpenCV circle adds an extra edge pixel.
+    grid = np.arange(-101,102,dtype=np.float32)
+    coverage = np.clip(100.5-np.hypot(grid[:,None],grid),0,1)[:,:,None]
     with subprocess.Popen([decoder(),"-loglevel","error","-nostdin","-f","rawvideo","-pix_fmt","bgr24",
                            "-s","1080x720","-r","60","-i","pipe:0","-an","-c:v","libx264","-crf","16",
                            "-threads","4","-pix_fmt","yuv420p","-movflags","+faststart",str(file)],
@@ -52,7 +56,9 @@ def make_demo(file):
         for i in range(378):
             frame=base.copy()
             x,y=position(i/60)
-            for radius,color in [(100,(251,211,122)),(95,(163,101,30)),(80,(189,120,41)),
+            patch=frame[y-101:y+102,x-101:x+102]
+            patch[:] = np.rint(patch*(1-coverage)+np.array([251,211,122],np.float32)*coverage)
+            for radius,color in [(95,(163,101,30)),(80,(189,120,41)),
                                   (43,(133,79,25)),(31,(213,218,221)),(24,(33,29,27)),(13,(230,234,231)),
                                   (8,(66,60,58))]:
                 cv2.circle(frame,(x,y),radius,color,-1,cv2.LINE_AA)
@@ -63,7 +69,7 @@ def make_demo(file):
             raise ValueError("Simulation indisponible.")
 
 
-CLIP_SHA256="9a70a431a0ca98f88241dc7be35c47629b72dbedb83573d87d1b458cf3642224"
+CLIP_SHA256="3d424249486faed55283bfbc5a60b325096a3289cbdf1276dbe48a8723fa8d14"
 
 
 def copy_demo(tmp):

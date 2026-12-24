@@ -2,6 +2,12 @@
 
 [English summary](#english-summary)
 
+## Vérifier le compte et le suivi
+
+Le compteur propose des passages à partir de la vidéo. Vérifie le début de la poussée et le sommet de chaque montée, surtout près du décrochage et du retour aux supports. Le total exclut les passages courts. Un compte exact ne garantit pas que chaque repère est placé à la bonne image.
+
+Quand une barre vide ou un cadrage serré empêche un suivi fiable du centre, un cercle ambré ou le bord du disque peut aider à parcourir la vidéo. Ces repères n’alimentent ni la distance ni la vitesse. Une vitesse exige un tracé vérifié et une échelle adaptée.
+
 ## Exporter les vitesses
 
 - [Vitruve Athlete](https://support.vitruve.fit/how-to-export-the-training-history-1) propose un CSV par exercice et par journée. [Vitruve Teams](https://support.vitruve.fit/export-training-history-vitruve-teams) propose CSV ou Excel selon la formule.
@@ -82,6 +88,8 @@ Les comparaisons s’appuient sur les fonctions décrites par [Stance](https://s
 Les différences entre athlètes et mouvements justifient un profil individuel. Voir [Helms et coll. sur le RPE et la vitesse des trois mouvements](https://pubmed.ncbi.nlm.nih.gov/27243918/) et [la revue des prédictions de 1RM par la relation charge-vitesse](https://pubmed.ncbi.nlm.nih.gov/37493929/). Ces publications ne valident pas les coefficients de cette application.
 
 ## English summary
+
+Check each suggested start and top, especially around unracking and reracking. Short intervals do not count as complete reps. An accurate total does not guarantee accurate timing. The amber sleeve ring and upper rim cues support navigation only. Use a verified centre trace and scale for video speed.
 
 Use per-rep CSV, TSV or XLSX with headers, up to 8 MB and 20,000 rows. Paste the values of spreadsheet formulas. Map a mean concentric velocity or peak column and check the units. Choose one set. Rep numbers start at zero or one. Without rep numbers, file order is used. Each retained ascent needs one reading. Propulsive velocity and set summaries cannot stand in for per-rep means. External tracker profiles use a configurable table reader tested with synthetic examples. RepOne retains its native import. Only confirmed readings and their video association are saved for other devices.
 

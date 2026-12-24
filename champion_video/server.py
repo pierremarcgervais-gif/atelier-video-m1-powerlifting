@@ -19,10 +19,10 @@ from .imports import describe, receive
 from .demo import simulate
 from .render import render, coach_package
 from .media import fingerprint, prepare, read_json, save_json
-from .motion import track, plates
+from .motion import track, plates, safe_pose
 from .automatic import analyze, cached, automatic_lifts
 from .install import MODEL, VISION
-from .notebook import add_note, check, Conflict, load_state, notes, save_state
+from .notebook import add_note, change_note, check, Conflict, load_state, notes, save_state
 
 WEB = ROOT / "champion_video/web"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -31,6 +31,7 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/validation.js": ("validation.js", "text/javascript"),
           "/passages.js": ("passages.js", "text/javascript"),
           "/passages-view.js": ("passages-view.js", "text/javascript"),
+          "/bench-review.js": ("bench-review.js", "text/javascript"),
           "/language.js": ("language.js", "text/javascript"),
           "/strength.js": ("strength.js", "text/javascript"),
           "/performance.js": ("performance.js", "text/javascript"),
@@ -44,8 +45,14 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/review.js": ("review.js", "text/javascript"),
           "/pan.js": ("pan.js", "text/javascript"),
           "/tracker.js": ("tracker.js", "text/javascript"),
+          "/tracker-formats.js": ("tracker-formats.js", "text/javascript"),
+          "/annotations.js": ("annotations.js", "text/javascript"),
           "/referee.js": ("referee.js", "text/javascript"),
+          "/social.css": ("social.css", "text/css"),
+          "/social.js": ("social.js", "text/javascript"),
           "/studio.css": ("studio.css", "text/css"),
+          "/load-estimate.css": ("load-estimate.css", "text/css"),
+          "/load-estimate.js": ("load-estimate.js", "text/javascript"),
           "/english.js": ("english.js", "text/javascript"),
           "/model.js": ("model.js", "text/javascript"),
           "/precision.js": ("precision.js", "text/javascript"),
@@ -146,7 +153,7 @@ class Workshop(ThreadingHTTPServer):
         meta["ready"] = True
         if meta.get("factSha") != info["sha"]:
             meta["fact"] = None
-        return dict(info=info, state=state, pose=pose, meta=self.with_profile(meta, info),
+        return dict(info=info, state=state, pose=safe_pose(pose,info,state["lift"]), meta=self.with_profile(meta, info),
                     scanned=cached(folder, info, state["lift"]) is not None)
 
     def run(self, kind, key, data, update):
@@ -160,6 +167,15 @@ class Workshop(ThreadingHTTPServer):
         if kind == "sounds":
             from .listening import analyze as detect_sounds
             return detect_sounds(folder / "video.mp4",update)
+        if kind == "probe":
+            # Reanalyse without replacing the cached suggestion or the saved review.
+            from .automatic import run
+            lift=data["lift"]
+            check(lift in automatic_lifts)
+            result=run(folder/"video.mp4",info,lift,update) or {}
+            rows=result.get("segments",[])
+            check(len(rows)<=80)
+            return dict(segments=rows,target=result.get("target","plate"))
         if kind == "suggest":
             lift = data["lift"]
             check(lift in automatic_lifts)
@@ -189,9 +205,12 @@ class Workshop(ThreadingHTTPServer):
             with self.lock:
                 prior = read_json(folder/"pose.json", {})
                 if prior.get("sha") == info["sha"]:
-                    overlay["rows"] = {**prior["rows"], **overlay["rows"]}
+                    # Do not keep an old detection on a frame where a new scan found nothing.
+                    skipped = {str(f) for f in range(data["first"],data["last"]+1,data["step"])}
+                    previous = {i:r for i,r in prior["rows"].items() if i not in skipped}
+                    overlay["rows"] = {**previous, **overlay["rows"]}
                 save_json(folder/"pose.json", overlay)
-            return overlay
+            return safe_pose(overlay, info, load_state(meta,info,self.private,self.cache)["lift"])
         raise ValueError("Action inconnue.")
 
     def start_job(self, kind, key, data):
@@ -331,6 +350,11 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 <= length <= 8*1024*1024 or self.headers.get_content_type() != "application/json":
                 return self.respond({}, 413)
             data = json.loads(self.rfile.read(length))
+            if path == "/api/release-check":
+                from .releases import check as check_release
+                return self.respond(check_release(srv.private, data.get("action")))
+            if path == "/api/notes":
+                return self.respond(change_note(srv.private, data))
             if path == "/api/tracker":
                 return self.respond(trackers.configure(srv, data))
             if path == "/api/snapshots":
@@ -350,11 +374,15 @@ class Handler(BaseHTTPRequestHandler):
             parts = path.strip("/").split("/")
             check(len(parts) == 3)
             _, kind, key = parts
-            if kind in ("open", "track", "pose", "render", "coach", "suggest", "recover", "sounds"):
+            if kind in ("open", "track", "pose", "render", "coach", "suggest", "probe", "recover", "sounds"):
                 return self.respond(srv.start_job(kind, key, data))
             if kind == "trial":
                 return self.respond(validation.act(srv,key,data))
             info, meta = srv.info(key)
+            if kind == "preview":
+                check(info["sha"] == data["sha"])
+                from .render import preview
+                return self.respond(preview(srv,key,data))
             if kind == "measurements":
                 check(info["sha"] == data["sha"])
                 return self.respond(srv.with_profile(meta, info))
@@ -363,8 +391,11 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "ipfreview":
                 from .ipf_study import act as ipf_review
                 return self.respond(ipf_review(srv, validation.display(srv, meta), info, data))
+            if kind == "barends":
+                from .motion import front_points
+                return self.respond(front_points(srv.cache/key/"video.mp4",info,data["frame"]))
             if kind == "plates":
-                return self.respond(plates(srv.cache/key/"video.mp4",info,data["frame"]))
+                return self.respond(plates(srv.cache/key/"video.mp4",info,data["frame"],data.get("target")))
             if kind == "metadata":
                 return self.respond(describe(srv,key,data))
             if kind == "save":
@@ -385,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
             items=[validation.display(srv,m,cfg) for m in list(srv.items.values())] if cfg else list(srv.items.values())
             source = trackers.selected(srv)
             items = [trackers.present(srv, m, source) for m in items]
-            return self.respond(dict(items=items, tracker=source, notes=notes(srv.private),
+            return self.respond(dict(items=items, tracker=source, simulationOnly=getattr(srv,'simulation_only',False), notes=notes(srv.private), trash=notes(srv.private,True),
                                      personal=project_mode(srv.root),
                                      opening=read_json(srv.private/"opening.json"),
                                      pose=MODEL.is_file() and (VISION/"vision_bundle.mjs").is_file()))

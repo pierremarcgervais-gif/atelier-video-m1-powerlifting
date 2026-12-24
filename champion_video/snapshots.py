@@ -15,8 +15,8 @@ from .notebook import LOCK, Conflict, notebook_index
 
 FILE=re.compile(r"(?:opening\.json|strength\.json|(?:tracked|series|archive)/[a-f0-9]{24}\.json|"
                 r"analyses/[a-f0-9]{64}(?:\.previous)?\.json|"
-                r"carnet/[a-f0-9]{64}/[a-f0-9]{32}\.md|"
-                r"tracker\.json|trackers/(?:vitruve|gymaware|stance|other)/[a-f0-9]{24}\.json|"
+                r"(?:carnet|corbeille)/[a-f0-9]{64}/[a-f0-9]{32}\.md|"
+                r"tracker\.json|trackers/(?:vitruve|gymaware|stance|flex|enode|other)/[a-f0-9]{24}\.json|"
                 r"ipf/[a-f0-9]{64}\.json|"
                 r"validation/(?:protocol|attempts/[a-f0-9]{64})\.json|"
                 r"repone/(?:dates\.json|[a-f0-9]{64}\.csv))")
@@ -90,6 +90,12 @@ def inspect(private,name,restore=False):
                     content=z.read(item)
                     if hashlib.sha256(content).hexdigest()!=digest:
                         raise Conflict("Fichier altéré. Aucune restauration.")
+                    if item.startswith(("carnet/","corbeille/")):
+                        opposite = "corbeille/" if item.startswith("carnet/") else "carnet/"
+                        other = opposite+item.split("/",1)[1]
+                        if other in manifest or checked(private,other).exists():
+                            different.append(item)
+                            continue
                     if not dest.exists():
                         missing.append(item)
                     elif not dest.is_file() or dest.read_bytes()!=content:

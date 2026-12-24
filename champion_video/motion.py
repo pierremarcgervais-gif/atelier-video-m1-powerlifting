@@ -13,29 +13,249 @@ cv2.setNumThreads(2)
 MIN_SCORE = 0.54
 
 
-def plates(path, info, index):
-    """Candidate circles only. The athlete selects a rim and confirms its diameter."""
+def outside_portraits(gray, rims):
+    """Do not offer a head as a plate. No boxes are saved or sent to the client."""
+    # The cascade can flag concentric discs. Preserve strongly supported
+    # outlines, including the calibration target, regardless of the cascade.
+    if all(rim.get("support", 0) >= .90 for rim in rims):
+        return rims
+    try:
+        model = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if model.empty():
+            return rims
+        ratio = min(1., 640/max(gray.shape))
+        small = cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
+        boxes = model.detectMultiScale(small, 1.08, 4, minSize=(32,32))
+    except (AttributeError, cv2.error):
+        return rims
+
+    def overlap(rim):
+        if rim.get("support", 0) >= .90:
+            return False
+        for x, y, w, h in boxes:
+            cx = ratio*rim["x"]-(x+w/2)
+            cy = ratio*rim["y"]-(y+h/2)
+            if .42*w <= 2*ratio*rim["radius"] <= 2.3*w and np.hypot(cx,cy) <= .56*w:
+                return True
+        return False
+    return [rim for rim in rims if not overlap(rim)]
+
+
+def rim_candidates(gray, target=None):
+    """Fit concentric rims in the original frame, including oblique views."""
+    h, w = gray.shape
+    small = min(h, w)
+    if target is not None and (not isinstance(target, list) or len(target) != 2
+                               or any(type(n) is not int or not 0 <= n < lim
+                                      for n, lim in zip(target, (w, h)))):
+        raise ValueError("Point hors cadre.")
+    # Hough is a source of hypotheses, not a diameter measurement. Preserve arcs
+    # that are elliptical in perspective and score their edge coverage separately.
+    seeds = []
+    for scale, sigma, low in [(1., 1., 16), (1., 2., 16), (.5, 1., 16), (1., 1., 6)]:
+        source = gray if scale == 1 else cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        edges = cv2.Canny(cv2.GaussianBlur(source, (0, 0), sigma), low, low*2)
+        contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+        for contour in contours:
+            if len(contour) < small * scale * .38:
+                continue
+            _, _, a, b = cv2.boundingRect(contour)
+            if min(a,b) < small * scale * .11 or max(a,b) > small * scale * 1.12:
+                continue
+            (x,y), (minor,major), degrees = cv2.fitEllipse(contour.astype(np.float32)/scale)
+            if .67*major <= minor <= major and .16*small < major < .96*small:
+                seeds.append((x,y,minor/2,major/2,degrees))
+    for limit, sensitivity in ((640,.72),(960,.55),(512,.58)):
+        ratio = min(1.,limit/max(h,w))
+        source = cv2.resize(gray,None,fx=ratio,fy=ratio,interpolation=cv2.INTER_AREA)
+        circles = cv2.HoughCircles(cv2.GaussianBlur(source,(5,5),1.4 if limit==640 else 1.2),
+                                  cv2.HOUGH_GRADIENT_ALT, 1.5, 38, param1=88, param2=sensitivity,
+                                  minRadius=round(.077*min(source.shape)), maxRadius=round(.46*min(source.shape)))
+        if circles is not None:
+            seeds.extend((float(x),float(y),float(r),float(r),0.) for x,y,r in circles[0][:20]/ratio)
+    phase = np.arange(144, dtype=np.float32)*(2*np.pi/144)
+    u, v = np.cos(phase), np.sin(phase)
+    smooth = cv2.GaussianBlur(gray,(5,5),.9)
+    grad = [cv2.Sobel(smooth, cv2.CV_32F, i, 1-i, ksize=3, scale=1/8) for i in (1,0)]
+
+    def fit(seed):
+        x, y, rx, ry, tilt = seed
+        for step in range(5):
+            if not (18 <= ry < .49*small and .67*ry <= rx <= ry and 0 <= x < w and 0 <= y < h):
+                return
+            a = np.deg2rad(tilt)
+            c, s = float(np.cos(a)), float(np.sin(a))
+            dx, dy = rx*u*c-ry*v*s, rx*u*s+ry*v*c
+            if min(x-np.max(dx), y-np.max(dy), w-1-x-np.max(dx), h-1-y-np.max(dy)) < 0:
+                return
+            nx, ny = ry*u*c-rx*v*s, ry*u*s+rx*v*c
+            length = np.hypot(nx,ny)
+            nx, ny = nx/length, ny/length
+            span = min(10,max(3,round(ry*.06))) if step==0 else 3
+            d = np.arange(-span,span+1,dtype=np.float32)[:,None]
+            px, py = (x+dx+d*nx).astype(np.float32), (y+dy+d*ny).astype(np.float32)
+            gx, gy = (cv2.remap(g,px,py,cv2.INTER_LINEAR) for g in grad)
+            normal = gx*nx + gy*ny
+            strength = np.abs(normal)
+            ok = (strength >= 6) & (strength >= .87*np.hypot(gx,gy))
+            # Prefer a nearby rim over a stronger, more distant inner ring.
+            weight = np.where(ok, np.minimum(strength,50)/(1+(d/(span*.58))**2), 0)
+            idx = np.argmax(weight,axis=0)
+            col = np.arange(len(idx))
+            hit = ok[idx,col]
+            if hit.mean() < .38:
+                return
+            if step>=2:
+                close = hit & (np.abs(idx-span)<=2)
+                support = float(close.mean())
+                sectors = np.count_nonzero(close.reshape(12,-1).mean(axis=1)>=.4)
+                if support < .58 or sectors < 9:
+                    if step==4:
+                        return
+                else:
+                    coherence = abs(float(np.sign(normal[idx,col][close]).mean()))
+                    if rx/ry > .98:
+                        rx = ry = (rx+ry)/2
+                        tilt = 0.
+                    # Distinguish the sleeve and inner rings from a smooth oval.
+                    patch=gray[round(y-.36*rx):round(y+.36*rx),round(x-.36*rx):round(x+.36*rx)]
+                    detail=float(cv2.Laplacian(patch,cv2.CV_32F).std())
+                    if rx<.84*ry and detail < 5:
+                        return
+                    # In a crowded frame a small arc could be a face or a logo.
+                    # Require stronger radial evidence unless the user has aimed
+                    # at a particular plate. Never substitute a distant circle.
+                    aligned = close & (strength[idx,col] > .97*np.hypot(gx[idx,col],gy[idx,col]))
+                    if target is None:
+                        if aligned.mean() < .44 or (support < .83 and
+                                (ry < .12*small or (ry < .15*small and coherence < .60))):
+                            return
+                    elif np.hypot(target[0]-x, target[1]-y) > rx*.55:
+                        return
+                    score = support + .12*coherence + .85*ry/small + .17*rx/ry
+                    return dict(x=round(x,1),y=round(y,1),radius=round(ry,1),rx=round(rx,1),
+                                tilt=round((tilt+90)%180-90,1),support=round(support,2),score=score)
+            # Estimate the gradient maximum between neighbouring samples.
+            a0 = strength[np.maximum(idx-1,0),col]
+            a1 = strength[idx,col]
+            a2 = strength[np.minimum(idx+1,2*span),col]
+            curvature = 2*a1-a0-a2
+            delta = np.where((curvature > .1) & (idx>0) & (idx<2*span),
+                             np.clip((a2-a0)/np.maximum(2*curvature,.2),-.5,.5), 0)
+            pts = np.column_stack(((px[idx,col]+nx*delta)[hit],(py[idx,col]+ny*delta)[hit])).astype(np.float32)
+            (x,y),(minor,major),tilt = cv2.fitEllipse(pts)
+            rx, ry = minor/2, major/2
+    fits = [r for seed in seeds if (r:=fit(seed))]
+    result = []
+    for rim in sorted(fits,key=lambda r:-r["score"]):
+        def near(other):
+            return np.hypot(other["x"]-rim["x"],other["y"]-rim["y"]) < .36*max(other["radius"],rim["radius"])
+        if any(near(r) and abs(r["radius"]-rim["radius"]) < rim["radius"]*.045 for r in result):
+            continue
+        inside = any(near(r) and r["radius"] > rim["radius"]*1.045 and
+                     r["support"] >= max(.65,rim["support"]-.14) for r in fits)
+        rim["inner"] = inside
+        result.append(rim)
+    result.sort(key=lambda r: (r["inner"],-r["score"]))
+    for rim in result:
+        del rim["score"]
+    return outside_portraits(gray, result)[:6]
+
+
+def bar_ends(gray):
+    """Find two possible sleeve junctions in a front view. Never infer scale."""
+    h, w = gray.shape
+    if min(h, w) < 120:
+        return []
+    width = min(512, w, int(960 * w / h))
+    height = round(h * width / w)
+    if width < 180 or height < 90:
+        return []
+    im = cv2.resize(gray, (width, height), interpolation=cv2.INTER_AREA)
+    im = cv2.GaussianBlur(im, (3, 3), .8).astype(np.float32)
+    # A bar has a narrow, nearly horizontal highlight bounded on both sides.
+    # A floor seam or the single edge of a rack should not suffice.
+    gap = max(4, round(width * .016))
+    ridge = np.zeros_like(im)
+    ridge[gap:-gap] = im[gap:-gap] - np.maximum(im[:-2*gap], im[2*gap:])
+    lines = cv2.HoughLinesP((ridge > 34).astype(np.uint8), 1, np.pi / 360,
+                            max(25, width//6), minLineLength=width*.32, maxLineGap=width*.16)
+    if lines is None:
+        return []
+    xs = np.arange(width)
+    best, result = 0, []
+    seen = set()
+    for x1, y1, x2, y2 in lines[:100, 0, :]:
+        if x2 <= x1 or abs(y2-y1) > .17 * (x2-x1):
+            continue
+        slope = (y2-y1)/(x2-x1)
+        key = (round((y1-slope*x1)/2), round(slope*100))
+        if key in seen:
+            continue
+        seen.add(key)
+        ys = np.rint(y1 + slope*(xs-x1)).astype(int)
+        radius = gap*3
+        if min(ys) < radius or max(ys) >= height-radius:
+            continue
+        strip = im[ys + np.arange(-radius,radius+1)[:,None], xs]
+        local = ridge[ys + np.arange(-gap//2,gap//2+1)[:,None], xs]
+        hits = local.max(axis=0) > 28
+        # A dark plate should extend above AND below the shaft. Locate its
+        # inner edge on each side of an unbroken span of the bar.
+        band = np.maximum(strip[:radius-gap].mean(axis=0), strip[-radius+gap:].mean(axis=0))
+        center = strip[radius-gap//2:radius+gap//2+1].max(axis=0)
+        shadow = np.maximum(center, band)
+        candidates = []
+        for direction in [1, -1]:
+            edge = shadow[::direction]
+            shaft = center[::direction]
+            support = hits[::direction]
+            steps = np.arange(gap, int(width*.47))
+            outside = np.mean(edge[steps[:,None]-np.arange(2,gap+1)], axis=1)
+            inside = steps[:,None]+np.arange(2,gap*2)
+            contrast = np.mean(shaft[inside],axis=1)-outside
+            confidence = np.clip(contrast,0,160) * support[inside].mean(axis=1)
+            # Is there a sleeve continuing past this interruption? A plain
+            # highlight ending in empty background has no matching sleeve.
+            beyond = steps[:,None] - np.arange(gap*2, gap*10)
+            sleeve = (support[beyond] & (beyond >= 0)).mean(axis=1)
+            confidence *= .38 + np.minimum(sleeve*2,1)
+            # Keep isolated edge peaks, not the ten nearest pixels.
+            peaks = (confidence >= cv2.dilate(confidence[None,:],np.ones((1,gap*2+1),np.uint8))[0])
+            order = np.argsort(-confidence*peaks)[:8]
+            candidates.append([(int(steps[i] if direction==1 else width-1-steps[i]), confidence[i])
+                               for i in order if peaks[i] and confidence[i]>38])
+        for left, lscore in candidates[0]:
+            for right, rscore in candidates[1]:
+                span = right-left
+                if span < width*.50:
+                    continue
+                coverage = hits[left:right].mean()
+                score = (lscore+rscore)*coverage*(span/width)**.9
+                if coverage < .60 or score < 55 or score <= best:
+                    continue
+                best = score
+                result = []
+                for x, sign in [(left,1),(right,-1)]:
+                    region = strip[:, x+gap//2:x+gap*2] if sign>0 else strip[:, x-gap*2:x-gap//2]
+                    section = region.mean(axis=1)
+                    offsets = np.arange(-gap, gap+1)
+                    weights = section[radius+offsets]-np.median(section)
+                    dy = np.average(offsets,weights=np.maximum(weights,0)+.01)
+                    result.append(dict(x=round((x+.5)*w/width),y=round((ys[x]+dy+.5)*h/height)))
+    return result
+
+
+def front_points(path, info, index):
     if type(index) is not int or not 0 <= index < info["frames"]:
         raise ValueError("Image inexistante.")
-    gray = next(frames(path, index, index))[1]
-    h, w = gray.shape
-    ratio = min(1, 640/max(h, w))
-    image = cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
-    blur = cv2.GaussianBlur(image, (5,5), 1.4)
-    candidates = cv2.HoughCircles(blur, cv2.HOUGH_GRADIENT_ALT, 1.5, 48,
-                                  param1=100, param2=.72,
-                                  minRadius=round(.09*min(image.shape)),
-                                  maxRadius=round(.46*min(image.shape)))
-    result = []
-    if candidates is not None:
-        for x, y, radius in candidates[0]/ratio:
-            if radius < 18 or min(x, y, w-x, h-y) < radius:
-                continue
-            if any(abs(x-v["x"])+abs(y-v["y"]) < radius*.24 and
-                   abs(radius-v["radius"]) < radius*.07 for v in result):
-                continue
-            result.append(dict(x=round(float(x)), y=round(float(y)), radius=round(float(radius))))
-    return result[:6]
+    return bar_ends(next(frames(path,index,index))[1])
+
+
+def plates(path, info, index, target=None):
+    if type(index) is not int or not 0 <= index < info["frames"]:
+        raise ValueError("Image inexistante.")
+    return rim_candidates(next(frames(path,index,index))[1],target)
 
 
 def frames(path: Path, first: int, last: int, step=1, gray=True):
@@ -249,3 +469,62 @@ def segment(points, info, lift):
     return result
 
 
+
+
+# A visibility score is not an accuracy probability. Keep the cached detections
+# unmodified so that changing the display filter never rewrites an analysis.
+MIN_VISIBILITY = .80
+
+
+def safe_pose(pose, info, lift):
+    if not pose or pose.get("sha")!=info.get("sha"):
+        return None
+    rows, reasons = {}, {}
+    size = max(info["w"],info["h"])
+    for key, raw in pose["rows"].items():
+        valid, rejected = [None]*14, False
+        for side in (0,7):
+            body = raw[side:side+7]
+            if not any(body):
+                continue
+            good = [pt if pt and MIN_VISIBILITY <= pt[2] <= 1 else None for pt in body]
+            shoulder, _, _, hip = good[:4]
+            # A confident shoulder on a foot is still the wrong body. Demand a
+            # visible torso and a plausible orientation before showing that side.
+            if not shoulder or not hip:
+                continue
+            dx,dy = hip[0]-shoulder[0], hip[1]-shoulder[1]
+            torso = float(np.hypot(dx,dy))
+            if (not .105*size <= torso <= .62*size or
+                (lift in ("squat","deadlift") and dy < .23*torso) or
+                (lift=="bench" and abs(dx) < .70*torso)):
+                rejected = True
+                continue
+            for a,b in ((0,1),(1,2),(3,4),(4,5),(5,6)):
+                pa,pb=good[a],good[b]
+                if pa and pb:
+                    span = np.hypot(pb[0]-pa[0],pb[1]-pa[1])/torso
+                    if not (.08 if b==6 else .16) <= span <= (1 if b==6 else 1.65):
+                        good[b] = None
+                        rejected = True
+            valid[side:side+7] = good
+        rows[key] = valid
+        if rejected:
+            reasons[key] = "shape"
+        elif sum(bool(p) for p in valid)<sum(bool(p) for p in raw):
+            reasons[key] = "visibility"
+    return dict(pose, rows=rows, reasons=reasons, threshold=MIN_VISIBILITY, lift=lift)
+
+
+def drawing_pose(pose, state, frame):
+    row = [None]*14
+    if pose and pose.get("lift")==state["lift"]:
+        for gap in range(pose["step"]//2+1):
+            key = next((str(frame+i) for i in (gap,-gap) if str(frame+i) in pose["rows"]),None)
+            if key is not None:
+                row = pose["rows"][key].copy()
+                break
+    overrides = state.get("poseEdits",{}).get(str(frame),{})
+    for joint,value in overrides.items():
+        row[int(joint)] = value
+    return row

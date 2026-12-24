@@ -33,11 +33,48 @@ function illustration(i){
  ];
  return `<svg viewBox="0 0 320 168" aria-hidden="true"><g fill="none" stroke="#566871" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${shapes[i]}</g></svg>`;
 }
+let pending=false,result=null;
+export function renderUpdateStatus(){
+ const current=$('#updateStatus'),toggle=$('#automaticCheck'),manual=$('#checkVersion');
+ const newer=result?.available;
+ $('#menuBtn')?.classList.toggle('hasUpdate',!!newer);
+ const badge=$('#releaseNotice');
+ if(badge){
+  badge.hidden=!newer;
+  if(newer)badge.textContent=l('Nouvelle version','New release')+' · '+result.latest;
+ }
+ if(!current)return;
+ toggle.disabled=manual.disabled=pending;
+ toggle.checked=!!result?.enabled;
+ if(pending){current.textContent=l('Vérification…','Checking…');return}
+ if(!result){current.textContent=l('Vérification locale indisponible.','Local check unavailable.');return}
+ const stamp=result.checked?new Date(result.checked*1000).toLocaleString(l('fr-CA','en-CA'),{dateStyle:'medium',timeStyle:'short'}):'';
+ const seen=result.latest?'GitHub · '+result.latest:'';
+ const note=result.failed?l('Vérification impossible. Réessaie quand tu seras en ligne.','Unable to check. Try again when online.'):
+   !result.checked?l('Aucune vérification pour le moment.','No checks yet.'):
+   newer?l('Mise à jour disponible.','An update is available.'):
+   result.current===result.latest?l('Tu as la dernière version.','You have the latest release.'):
+   l('Ta version locale est plus récente.','Your local version is newer.');
+ current.textContent=[note,result.failed&&seen?l('Dernière version connue · ','Last known release · ')+result.latest:seen,stamp].filter(Boolean).join('  ·  ');
+ current.classList.toggle('green',!!newer&&!result.failed);
+}
+export async function checkVersion(action){
+ if(pending)return;
+ pending=true;renderUpdateStatus();
+ try{
+  const response=await fetch('/api/release-check',{method:'POST',headers:{'X-Atelier':'m1','Content-Type':'application/json'},body:JSON.stringify({action})});
+  if(!response.ok)throw Error();
+  result=await response.json();
+ }catch{
+  result=result?{...result,failed:true}:null;
+ }finally{pending=false;renderUpdateStatus()}
+}
+
 export function guide({openModal,btn,close,personal}){
  const tour=(i=0)=>{
   const deck=slides(),[chapter,name,body,tip]=deck[i],last=i===deck.length-1;
   openModal(l('Visite guidée','Guided tour')+'   ·   '+(i+1)+' / '+deck.length,`<div id="tour">
-   <div class="tourTop"><span>${logo()} 21.0</span><button id="tourLanguage">${l('English','Français')}</button></div>
+   <div class="tourTop"><span>${logo()} 1.0.0</span><button id="tourLanguage">${l('English','Français')}</button></div>
    ${illustration(i)}<div class="kicker">${chapter}</div><h2>${name}</h2><p>${body}</p><div class="tip">${tip}</div>
    <div class="tourProgress">${deck.map(([ch],n)=>`<button title="${ch}" aria-label="${ch}" data-page="${n}" class="${i===n?'activeStep':''}"></button>`).join('')}</div>
    <div class="tourFoot">${last&&!personal?btn('demo',l('Essayer la simulation','Try the simulation')):btn('close',l('Passer','Skip'),'','quiet')}
@@ -52,19 +89,44 @@ export function guide({openModal,btn,close,personal}){
   for(const el of document.querySelectorAll('[data-page]'))el.onclick=()=>tour(+el.dataset.page);
   next.focus({preventScroll:true});record();
  };
- const menu=()=>openModal(l('Aide et à propos','Help and about'),`<div class="about">
-  <div class="aboutTitle">${logo()}<div><strong>${l('Atelier vidéo M1','M1 Video Workshop')}</strong><small>Version 21.0.0 · Windows x64</small></div></div>
+ const menu=()=>{openModal(l('Aide et à propos','Help and about'),`<div class="about">
+  <div class="aboutTitle">${logo()}<div><strong>${l('Atelier vidéo M1','M1 Video Workshop')}</strong><small>Version 1.0.0 · Windows x64</small></div></div>
   ${btn('devices',l('Paramètres · Capteur de vélocité','Settings · Velocity tracker'),'','deviceSettings')}
   <div class="menuList">${btn('tour',l('Visite guidée','Guided tour')+' ↗','','primary')}${btn('manual',l('Aide et raccourcis','Help and shortcuts'))}
-   ${btn('readme',l('README · Mode d’emploi','README · User guide'))}${btn('whatsnew',l('Nouveautés de la 21.0','What’s new in 21.0'))}</div>
+   ${btn('readme',l('README · Mode d’emploi','README · User guide'))}${btn('whatsnew',l('Nouveautés de la 1.0.0','What’s new in 1.0.0'))}</div>
   ${btn('ipf-example',l('Essayer les feux IPF · Exemple fictif','Try the IPF lights · Practice case'))}
   <h3>${l('À propos','About')}</h3>
+  <section class="releasePanel">
+   <div class="spread"><b>${l('Mises à jour','Updates')}</b>${link(root+'/releases/latest',l('Dernière version sur GitHub','Latest release on GitHub'))}</div>
+   <p id="updateStatus" role="status"></p>
+   <div class="line"><button id="checkVersion">${l('Vérifier maintenant','Check now')}</button>
+    <label class="vbtCheck"><input type="checkbox" id="automaticCheck">${l('Vérifier à l’ouverture','Check on startup')}</label></div>
+   <p>${l('Sur ce PC, au plus une fois par 24 h à l’ouverture. GitHub reçoit une requête publique avec ton adresse IP, sans tes données d’entraînement. Aucune installation automatique.','On this PC, at most once every 24 hours on startup. GitHub sees a public request with your IP address and no training data. Nothing is installed automatically.')}</p>
+  </section>
+  <div class="feedbackLink"><span>${l('Une suggestion ou un commentaire ?','Feedback or suggestions?')}</span>${link('https://www.instagram.com/pmgervais/','Instagram · @pmgervais')}</div>
   <p>${l('Un atelier gratuit pour les powerlifters. Les analyses et le carnet restent sur ton ordinateur. Aucun compte requis.','A free workshop for powerlifters. Analysis and notes stay on your computer. No account required.')}</p>
   <p>Copyright © 2026 pierremarcgervais-gif · GPL-3.0-only<br>${l('Versions officielles gratuites. Logiciel fourni sans garantie.','Free official releases. Software supplied without warranty.')}</p>
-  <div class="line">${link('/license',l('Licence','License'))}${link('/engagement',l('Engagement','Free releases'))}${link('/tiers',l('Crédits','Credits'))}${link(root,'GitHub')}${link(root+'/releases/latest',l('Dernière version','Latest release'))}</div></div>`);
+  <div class="line">${link('/license',l('Licence','License'))}${link('/engagement',l('Engagement','Free releases'))}${link('/tiers',l('Crédits','Credits'))}${link(root,l('Code sur GitHub','Source on GitHub'))}</div></div>`);
+  $('#checkVersion').onclick=()=>checkVersion('manual');
+  $('#automaticCheck').onchange=e=>checkVersion(e.target.checked?'enable':'disable');
+  renderUpdateStatus();
+  if(!result&&!pending)checkVersion('status');
+ };
  const page=changes=>{
   const blocks=changes?[
-   [l('Zoom déplaçable','Pan while zoomed'),l('Double-clique sur un détail, puis fais glisser la vidéo. Maj ou Ctrl + molette ajuste le zoom sous le pointeur. Chaque vue a ses propres commandes.','Double-click a detail and drag to pan. Shift or Ctrl + scroll zooms around the pointer. Each view has its own controls.')],
+   [l('1.0.0 · Première version de production','1.0.0 · First production release'),l('La numérotation repart à 1 après la série 21. Tu conserves tes vidéos, tes notes et tes réglages en installant la mise à jour dans le même dossier.','Version numbering restarts at 1 after the 21 series. Update in the same folder to keep your videos, notes and settings.')],
+   [l('Bench · Séries longues','Bench · Long sets'),l('Dans Mesures, vérifie les montées courtes et les reprises. Les repères du manchon sur barre vide servent à retrouver les passages. Reteste le comptage sans modifier une fiche existante.','In Measurements, check short presses and second efforts. Empty-bar sleeve cues help locate each press. Recheck the count without changing an existing review.')],
+   [l('21.0.4 · Manchon et cadrage','21.0.4 · Sleeve and framing'),l('Sur une barre sans disque, cherche le cercle ambré près du sommet. Dans Mesures, retrouve les images où le manchon réapparaît. Si le centre sort du cadre au deadlift, le bord supérieur peut aider à repérer la montée. Vérifie les temps proposés. Ces indices ne donnent aucune vitesse vidéo.','With an empty bar, look for the amber ring near the top. In Measurements, jump to frames where the sleeve is visible again. If the hub leaves the frame on deadlift, the upper rim can help locate the pull. Check the suggested times. These cues do not provide video velocity.')],
+   [l('21.0.3 · Vue de profil','21.0.3 · Side view'),l('Si le centre du disque disparaît ou si la barre est vide, vérifie les passages proposés. Un repérage approximatif sert uniquement à naviguer dans la série.','If the hub leaves the frame or the bar is empty, check the suggested intervals. Approximate cues are for navigation only.')],
+   [l('Estimer la charge · essai','Estimate load · experimental'),l('Dans Mesures, trace une ligne sur les tranches des disques. Vérifie les masses, la barre et les collets avant de reporter le total dans la fiche.','In Measurements, draw a line across the plate edges. Verify each weight, the bar and the collars before transferring the total to set details.')],
+   [l('Un MP4 pour les réseaux','Social video export'),l('Ouvre Exporter et vérifie le cadrage. Garde toute l’image ou déplace le cadre. Tu peux empiler les vues et masquer les titres et les tracés. Le fichier est muet et reste sur ton PC.','Open Export and check the framing. Keep the full image or move the crop. You can stack views and hide titles and drawings. The silent file stays on your PC.')],
+   [l('Rester en contact','Keep in touch'),l('Dans À propos, ouvre Instagram pour proposer une idée. Tu peux aussi vérifier la dernière version sur GitHub et activer un contrôle facultatif à l’ouverture.','In About, open Instagram to share feedback. You can also check the latest GitHub release or turn on optional startup checks.')],
+   [l('21.0.2 · Capteurs','21.0.2 · Trackers'),l('Choisis ton appareil dans Paramètres. Dans Mesures, importe les répétitions ou colle deux colonnes, moyenne puis pic. Chaque capteur conserve ses propres associations.','Choose your device in Settings. In Measurements, import rep data or paste two columns, mean then peak. Each device keeps its own links.')],
+   [l('Suivi de face','Front view'),l('Dans Ajuster le suivi, choisis Vue de face. Vérifie les repères proposés ou place un point à la jonction de la barre et du disque. De profil, vérifie le contour dans la loupe. Avec plusieurs disques, utilise Pointer le disque.','Under Adjust tracking, choose Front view. Check the markers or place a point where the bar meets a plate. For side views, verify the outline in the close-up. Use Point to a plate to narrow the search.')],
+   [l('21.0.1 · Disque et échelle','21.0.1 · Plate and scale'),l('Vérifie le bord du grand disque dans la loupe. Déplace le centre et ajuste le diamètre en pixels au besoin. Tu peux étalonner sans modifier le suivi. Une vue oblique reste approximative. Les distances tracées passent en cm après calibration.','Check the full plate edge in the close-up. Drag the centre and adjust its diameter in pixels. You can calibrate without replacing your track. Oblique views remain approximate. Calibrated lines display in cm.')],
+   [l('Carnet et corbeille','Notebook and trash'),l('Modifie une note sans perdre son instant. Supprimer la déplace dans Carnet → Corbeille, où tu peux la restaurer.','Edit a note without changing its timestamp. Delete moves it to Notebook → Trash, where you can restore it.')],
+   [l('Posture et visibilité','Pose and visibility'),l('Les points incertains sont masqués. Dans Repères → Corriger les points, place ou masque une articulation sur l’image en cours. Les corrections manuelles ne déterminent aucun feu IPF.','Uncertain points are hidden. In Markers → Correct landmarks, place or hide a joint for the current frame. Manual edits do not determine IPF lights.')],
+   [l('Zoom déplaçable','Pan while zoomed'),l('Double-clique sur un détail, puis fais glisser la vidéo. Maj ou Ctrl + molette ajuste le zoom sous le pointeur. Chaque vue a ses propres commandes. Un second double-clic ramène à 1×.','Double-click a detail and drag to pan. Shift or Ctrl + scroll zooms around the pointer. Each view has its own controls. Double-click again to reset to 1×.')],
    [l('Avec ou sans capteur','With or without a tracker'),l('Menu → Paramètres → Capteur de vélocité. Dans Mesures, garde le CSV RepOne ou associe les vitesses d’un autre appareil par fichier, collage ou saisie. Vérifie la série et les unités.','Menu → Settings → Velocity tracker. In Measurements, use a RepOne CSV or link speeds from another device by file, paste or quick entry. Check the set and units.')],
    [l('Studio de série','Set studio'),l('Trajectoires superpose les montées. Rythme montre les quarts les plus longs. Vitesses compare les moyennes vidéo et celles du capteur en gardant les essais à l’aveugle masqués.','Bar paths overlays the ascents. Pace shows where time adds up. Speeds compares video with your tracker and keeps blind trials hidden.')],
    [l('Commandes, loupe et ralenti','Timing, frame strip and slow motion'),l('Retrouve une commande, revois un motif à 0,25× ou examine le point bas sur trois images. Suivi te ramène à la première rupture du tracé.','Locate a cue, replay a warning at 0.25× or review the bottom across three frames. Tracking takes you to the first break in a path.')],
@@ -76,8 +138,8 @@ export function guide({openModal,btn,close,personal}){
    [l('Du motif à l’image','From a reason to its frame'),l('Clique sur le motif. Vérifie le tracé du disque ou la position estimée des articulations. Un corps masqué, une seule extrémité de barre ou un mauvais angle limitent la mesure.','Select a reason to review the plate path or the estimated joints. Occlusion, a single plate or a poor angle limit the measurement.')],
    [l('Ta revue reste séparée','Your own review'),l('Place les commandes entendues. L’outil compare ces repères aux mouvements détectés. Tes choix, tes notes et RepOne restent indépendants et le compte rendu distingue les deux lectures.','Mark the commands you hear. The app checks their timing against the detected movements. Your choices, notes and RepOne remain separate and the report distinguishes both reviews.')]
   ]:slides().map(([ch,name,body,tip])=>[ch+' · '+name,body+' '+tip]);
-  openModal(changes?l('Nouveautés · 21.0.0','What’s new · 21.0.0'):'README · '+l('Atelier vidéo M1','M1 Video Workshop'),`<div class="stack helpText">${blocks.map(([name,text])=>`<div><h3>${name}</h3><p>${text}</p></div>`).join('')}
-  ${changes?'':`<p>${l('Pour protéger tes données, fais une sauvegarde dans Validation avant une mise à jour et garde tes originaux séparément. La sauvegarde ne contient pas les vidéos.','Back up in Validation before upgrading and keep originals separately. Backups do not contain videos.')}</p>${link(language()==='en'?root+'/blob/v21.0.0/ENGLISH.md':root+'/tree/v21.0.0',l('Guide de la V21 sur GitHub','V21 guide on GitHub'))}`}
+  openModal(changes?l('Nouveautés · 1.0.0','What’s new · 1.0.0'):'README · '+l('Atelier vidéo M1','M1 Video Workshop'),`<div class="stack helpText">${blocks.map(([name,text])=>`<div><h3>${name}</h3><p>${text}</p></div>`).join('')}
+  ${changes?'':`<p>${l('Pour protéger tes données, fais une sauvegarde dans Validation avant une mise à jour et garde tes originaux séparément. La sauvegarde ne contient pas les vidéos.','Back up in Validation before upgrading and keep originals separately. Backups do not contain videos.')}</p>${link(language()==='en'?root+'/blob/v21.0.0/ENGLISH.md':root+'/tree/v21.0.0',l('Guide public 21.0.0 sur GitHub','Public 21.0.0 guide on GitHub'))}`}
   ${btn('help',l('Retour au menu','Back to menu'))}</div>`);
  };
  return {menu,tour,page,first(){try{if(localStorage.getItem(stamp))return}catch{}tour()}};

@@ -1,17 +1,41 @@
-# M1 Video Workshop · 21.0
+# M1 Video Workshop · 1.0.0
 
-**[Download the complete Windows x64 ZIP](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v21.0.0/Cadeau-de-Noel-Atelier-Video-M1-21.0.0.zip)** · [Release files and checksums](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v21.0.0) · [Français](README.md)
+**Review squats, bench presses and deadlifts on your Windows PC.** Align two reps at the start of the drive, see where the bar slows down and leave a note for your next session.
 
-Review squats, bench presses and deadlifts on your own computer. Official releases are free. No sign-in is needed.
+**[Download 1.0.0 for Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.0.0/Cadeau-de-Noel-Atelier-Video-M1-1.0.0.zip)** · [Release files and checksums](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.0.0) · [Français](README.md)
+
+Free official releases · English and French · No account · Local analysis · GPL-3.0-only
+
+> **Already on V21?** The first production release, 1.0.0, follows the development versions. [Upgrade in place](#upgrading-from-v21).
+
+![A simulated comparison. At 0.620 seconds one rep has reached 68% of its rise and the other 40%.](docs/Studio.png)
 
 ## Getting started
 
-1. Updating? Back up your records under **Validation**, save the original videos separately and close the app first.
-2. Extract the full ZIP, open **BIENVENUE.html** and run **Atelier-Video-M1-21.0.0-Windows-x64.exe**. The installer is in French. Choose **Installer**, then **Ouvrir**. The unsigned Windows installer downloads and checks about 150 MB of components. Keep Windows protections enabled and [verify the download](docs/SIGNATURE.md). Choose English in the app header.
-3. Try the simulated plate in the library. Open **Studio → Bar paths**. At 0.620 seconds the first rep has reached about 68% of its rise and the second about 40%. Click a percentage to see the closest frame.
-4. **Pace** shows the time spent in each quarter of the rise. **Frame strip** shows the moment before and after a marker. **Tracking** flags gaps. **Share** creates square, portrait or vertical PNG cards without source frames, notes or loads.
+1. Download the full ZIP above. The GitHub “Source code” downloads are for rebuilding the app.
+2. The Windows installer is **unsigned**. Keep Windows protections enabled and [verify the download](docs/SIGNATURE.md). If you are unsure where the file came from, stop before running it.
+3. Choose **Extract all**, open **BIENVENUE.html** and run **Atelier-Video-M1-1.0.0-Windows-x64.exe** from the extracted folder. The installer is in French. Choose **Installer**, then **Ouvrir**. The first installation downloads and checks about 150 MB of components.
+4. In Chrome or Edge, choose **English** in the app header. Try the simulated plate in the library, then open **Studio → Bar paths**. Move the slider to 0.620 seconds and click a percentage to see the corresponding frame. **Pace** shows time spent in each quarter of the rise.
 
-![A simulated comparison](docs/Studio.png)
+## Upgrading from V21
+
+**Why 1.0.0 after 21.0.0?** Production numbering starts at 1. This release builds on V21 and includes the changes made since that release. The public V21 app cannot notify you of the switch. Download the new installer from this page.
+
+**Do I need to uninstall V21?** Keep your existing installation. Back up your records under **Validation**, copy your original videos and exports separately, wait for saving to finish and close the app and its console. Run the installer from the newly extracted ZIP using the same Windows account. Choose **Mettre à jour** (Update). It reuses `%LOCALAPPDATA%\AtelierVideoM1`.
+
+**How do I check the upgrade?** Reopen your usual shortcut, check **1.0.0** in **Menu → About** and review a familiar set, its notes and any tracker readings. If you still see the previous version, make sure its console has closed before reopening the app.
+
+**How do I check for future releases?** Open **Menu → About**. Startup checks are optional and off by default. If enabled, the app checks GitHub at most once every 24 hours. GitHub sees your IP address. Training data stays on your computer. You decide when to download and install each update.
+
+## Long bench sets
+
+Record from the side with a stable camera. Leave room around the plate and sleeve, including at unracking and reracking.
+
+In **Measurements → Bench · Counted presses**, jump to the first interval, every fifth interval or the last one. A question mark flags a short or partial press. If the bar dips before a second effort, compare **Possible second effort** and **Return to top** when these markers appear. The extra time stays separate.
+
+- In **Measurements**, check the first and last ascent, any short intervals and pauses.
+- Use **Recheck count without saving** on an existing review. Choose an interval, then **View start** or **View top**. Closing the check keeps your markers and notes intact.
+- An amber ring marks a possible sleeve on an empty bar. On deadlifts, the upper rim may help locate a pull when the hub goes out of frame. These cues are for navigation only. To measure video velocity, check the centre trace throughout the lift and calibrate a known distance in the same plane.
 
 ## Zoom and pan
 
@@ -34,6 +58,8 @@ Classify each set by lift, variation and context. Check the plate trace, rep bou
 Open **IPF** for posture detection. Check acoustic suggestions by ear. **Studio → IPF review** lists possible issues and offers slow motion. Red indicates possible risk, amber needs review and grey means insufficient evidence. White requires manual review. One angle may hide critical details. This is an experimental aid independent of the IPF.
 
 Align two views at the same instant and record interrupted attempts separately. You can freeze predictions and collect independent ratings for evaluation. Your videos and notes stay local. Review clips and reports for identifying information before sharing.
+
+For a load estimate, verify the bar, plates and collars in **Measurements**. In **Export**, adjust framing and annotations before creating a silent MP4. For feedback, open the Instagram link in **Menu → About**.
 
 [Methods](docs/METHODES.md#english-summary) · [Source and license](LICENSE) · [Release history](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases) · [Report an issue with synthetic data](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/issues/new/choose)
 

@@ -1,21 +1,41 @@
-# Atelier vidéo M1 · 21.0
+# Atelier vidéo M1 · 1.0.0
 
-**Revois tes séries de squat, bench et deadlift sur ton PC.** Compare deux répétitions au même instant, retrouve où ta barre ralentit et partage le tracé sans publier ta vidéo.
+**Revois ton squat, ton bench et ton deadlift sur Windows.** Aligne deux répétitions au départ de la poussée, repère où la barre ralentit et note ce que tu veux vérifier à ta prochaine séance.
 
-**[Télécharger le ZIP complet pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v21.0.0/Cadeau-de-Noel-Atelier-Video-M1-21.0.0.zip)**　·　[Version 21.0.0 et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v21.0.0)　·　[English guide](ENGLISH.md)
+**[Télécharger la version 1.0.0 pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v1.0.0/Cadeau-de-Noel-Atelier-Video-M1-1.0.0.zip)** · [Fichiers et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v1.0.0) · [English guide](ENGLISH.md)
 
 Gratuit · Français et anglais · Sans compte · Analyse locale · GPL-3.0-only
 
-![Deux montées fictives. À 0,620 seconde, la première a atteint 68 % de sa hauteur et la seconde 40 %.](docs/Studio.png)
+> **Tu utilises la V21 ?** La 1.0.0 est la première version de production. Elle prend la suite des versions de développement. [Mettre à jour en conservant sa bibliothèque](#depuis-la-v21).
 
-## Essayer en deux minutes
+![Deux montées simulées à 0,620 seconde. La première a atteint 68 % de sa hauteur et la seconde 40 %.](docs/Studio.png)
 
-1. Télécharge le **ZIP complet** ci-dessus. Dans Windows, choisis **Extraire tout**. Ouvre **BIENVENUE.html** puis lance **Atelier-Video-M1-21.0.0-Windows-x64.exe** depuis le dossier extrait. Le premier démarrage requiert Internet pour télécharger et vérifier les composants, environ 150 Mo. Utilise Chrome ou Edge.
-2. L’installateur 21.0.0 est **non signé sous Windows**. Si Windows affiche un avertissement, garde les protections actives et [vérifie le fichier et son origine](docs/SIGNATURE.md). Les archives « Source code » de GitHub sont destinées aux développeurs.
-3. Dans la bibliothèque, choisis **Essayer la simulation**. Ouvre **Studio → Trajectoires**. Déplace le curseur à 0,620 s. Les deux disques suivent le même chemin, mais l’un monte plus vite. Clique sur son pourcentage pour retrouver l’image.
-4. Ouvre **Rythme**. Chaque bloc correspond à un quart de la hauteur. Un bloc plus large signifie que tu y as passé plus de temps. Choisis ensuite **Loupe** pour examiner trois images autour du point bas.
+## Installer et essayer la simulation
 
-Tu mets à jour une ancienne version ? Avant l’installation, fais une sauvegarde dans **Validation**, garde tes vidéos séparément et ferme l’atelier. Relance le raccourci après la mise à jour.
+1. Télécharge le **ZIP complet** ci-dessus. Les liens « Source code » de GitHub servent à reconstruire l’application.
+2. L’installateur Windows est **non signé**. Garde les protections de Windows actives et [vérifie le fichier et son origine](docs/SIGNATURE.md). N’ouvre pas l’exécutable en cas de doute.
+3. Choisis **Extraire tout** dans Windows. Ouvre **BIENVENUE.html** dans le dossier extrait, puis lance **Atelier-Video-M1-1.0.0-Windows-x64.exe**. Clique sur **Installer**, puis **Ouvrir**. La première installation télécharge et vérifie environ 150 Mo de composants.
+4. Utilise Chrome ou Edge. Dans la bibliothèque, choisis **Essayer la simulation**, puis **Studio → Trajectoires**. Déplace le curseur à 0,620 s. Clique sur un pourcentage pour retrouver l’image de cette répétition. Ouvre **Rythme** pour voir combien de temps prend chaque quart de la montée.
+
+## Depuis la V21
+
+**Pourquoi 1.0.0 après 21.0.0 ?** Le numéro repart à 1 pour la première édition de production. Cette édition réunit les améliorations de la V21 et les [nouveautés des versions intermédiaires](docs/NOTES-DE-VERSION.md). Télécharge-la depuis cette page. La V21 publique ne signale pas cette transition.
+
+**Dois-je désinstaller l’ancienne version ?** Garde ton installation. Dans **Validation**, crée une sauvegarde de tes fiches. Conserve une copie de tes originaux et exports à part. Attends la fin de l’enregistrement, ferme l’atelier et sa fenêtre de commande, puis lance le nouvel installateur depuis le ZIP extrait. Depuis le même compte Windows, choisis **Mettre à jour**. L’installation réutilise `%LOCALAPPDATA%\AtelierVideoM1`.
+
+**Comment vérifier la mise à jour ?** Relance ton raccourci habituel et vérifie **1.0.0** dans **Menu → À propos**. Ouvre une fiche connue et vérifie tes notes et les données de ton capteur. Si une autre version apparaît, ferme l’ancienne fenêtre de commande avant de rouvrir l’atelier. Garde tes sauvegardes.
+
+**Comment suivre les prochaines versions ?** **Menu → À propos** propose un lien vers GitHub et une vérification facultative. Celle-ci est désactivée par défaut. Si tu l’actives au démarrage, l’atelier consulte GitHub au plus une fois par 24 h. GitHub reçoit ton adresse IP. Tes données d’entraînement restent sur ton PC. Tu choisis quand télécharger et installer chaque mise à jour.
+
+## Revoir une longue série de bench
+
+Filme de profil avec une caméra stable. Laisse une marge autour du disque et du manchon, surtout quand tu décroches puis raccroches la barre.
+
+Dans **Mesures → Bench · Montées retenues**, passe au premier passage, à chaque cinquième passage et au dernier. Les boutons avec un point d’interrogation signalent un passage court ou partiel. Si la barre redescend avant une nouvelle poussée, compare **Reprise possible** et **Retour en haut** quand ces repères apparaissent. La reprise reste séparée du temps mesuré.
+
+- Dans **Mesures**, vérifie que la première et la dernière montée correspondent à des répétitions. Revois les passages courts et les pauses.
+- Sur une fiche existante, utilise **Retester le comptage sans enregistrer**. Choisis un passage, puis **Voir le départ** ou **Voir le sommet**. Fermer le test laisse tes repères et tes notes intacts.
+- Sur une barre vide, le cercle ambré signale un manchon probable. Au deadlift, le bord du disque peut encore indiquer une montée si le centre sort du cadre. Ces repères servent à naviguer. Pour mesurer une vitesse vidéo, vérifie le tracé du centre sur toute la course et étalonne une distance connue dans le même plan.
 
 ## Déplacer le zoom
 
@@ -45,6 +65,8 @@ Le lecteur de tableaux est configurable. Les formats tiers ont été testés ave
 | La perte de vitesse au fil de la série | Dans **Mesures**, vérifie l’échelle et associe la série de ton capteur si nécessaire. **Studio → Vitesses** sépare les moyennes vidéo et capteur. |
 | Une différence technique | Compare jusqu’à trois vues, trace tes angles et ajoute une note à l’image. **Studio → Suivi** indique les interruptions du tracé. |
 | Une tendance sur plusieurs séances | **Performance** affiche les profils de force, les objectifs et des estimations liées à tes données de vitesse et de RPE. |
+| Une estimation du poids | Dans **Mesures**, vérifie la barre, les disques et les collets. Confirme chaque élément avant d’utiliser le total. |
+| Une vidéo pour les réseaux | Dans **Exporter**, ajuste le cadre et les tracés, puis prévisualise le MP4 muet. Vérifie les visages et toute information visible avant de le partager. |
 | Un graphique à partager | **Studio → Partager** prépare un PNG carré, portrait ou vertical. Aucun envoi automatique. |
 
 ![Carte de partage créée avec la simulation, sans vidéo ni note](docs/Carte.png)
@@ -65,7 +87,7 @@ Dans **Menu → Essayer les feux IPF**, passe du squat au bench sur le même tra
 
 ## Confidentialité, documentation et entraide
 
-Les vidéos et données personnelles restent sur ton ordinateur. Les autres exports, notamment les extraits du lecteur et les rapports, peuvent contenir des images ou des notes. Vérifie-les avant de les transmettre. Pour signaler un problème, [utilise un exemple fictif](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/issues/new/choose).
+Les vidéos et données personnelles restent sur ton ordinateur. Les autres exports, notamment les extraits du lecteur et les rapports, peuvent contenir des images ou des notes. Vérifie-les avant de les transmettre. Retrouve le lien Instagram pour tes suggestions dans **Menu → À propos**. Pour signaler un problème, [utilise un exemple fictif](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/issues/new/choose).
 
 [Guide d’utilisation et compilation](champion_video/windows/README.md) · [Méthodes et limites](docs/METHODES.md) · [Nouveautés](docs/NOTES-DE-VERSION.md) · [Vérifier le téléchargement](docs/SIGNATURE.md) · [Licence](LICENSE) · [Engagement de gratuité](ENGAGEMENT.md) · [Crédits](TIERS.md)
 

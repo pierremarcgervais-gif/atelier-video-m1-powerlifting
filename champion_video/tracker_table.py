@@ -45,8 +45,15 @@ def csv_rows(raw):
         text = "\n".join(lines[1:])
     else:
         # Prefer explicit tab and semicolon separators over decimal commas.
-        head = next((line for line in lines[:16] if any(c in line for c in "\t;,")), "")
-        sep = "\t" if "\t" in head else ";" if ";" in head else ","
+        # A report title/date may contain punctuation. Score repeated delimiters
+        # outside quotes, giving tabs and semicolons priority over decimal commas.
+        def rank(sep):
+            from collections import Counter
+            widths = Counter(len(row) for row in csv.reader(lines[:64], delimiter=sep) if len(row)>1)
+            return max(((count, min(width, 20)) for width, count in widths.items()), default=(0,0))
+        candidates = [(sep,rank(sep)) for sep in ("\t",";",",")]
+        top = max(score[0] for _,score in candidates)
+        sep = next((sep for sep,(count,width) in candidates if count and count>=top*.8), ",")
     return check_table(([s.strip() for s in row] for row in csv.reader(StringIO(text, newline=""),
                         delimiter=sep, strict=True)))
 

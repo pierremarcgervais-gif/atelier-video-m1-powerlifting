@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {t as ui,formatNumber as fmt,locale,language,labelsFor,localMessage,installLanguagePicker} from './language.js';
 import {reading,tracker,devicePanel,labelFor,settings,wizard} from './tracker.js';
+import {chooseRim,labelPosition,patchRadius,losesTrack,markText,jointLabel,poseReview,poseReport,pointEditor} from './annotations.js';
+import {socialPanel,bindSocialPanel} from './social.js';
 import {attachPan,zoomFit} from './pan.js';
 import {showReview} from './review.js';
+import {showLoadEstimate} from './load-estimate.js';
 import {showPassages} from './passages-view.js';
+import {benchPanel} from './bench-review.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
 import {trialInterface,concealed} from './validation.js';
 import {studyWindow} from './study.js';
@@ -16,12 +20,12 @@ import {assess,automaticPanel,textLight} from './referee.js';
 import {platform,checks,card,cueAt,review} from './platform.js';
 import {variant,variantLabel,presets} from './strength.js';
 import {performanceView} from './performance.js';
-import {guide,exampleWindow} from './guide.js';
+import {guide,exampleWindow,checkVersion,renderUpdateStatus} from './guide.js';
 const lang=(fr,en)=>language()==='en'?en:fr;
-const release='2.0'; // Frozen velocity model. Presentation version 21.0.
+const release='2.0'; // Frozen velocity model. Presentation version 1.0.0.
 const occasion=m=>m.occasion==='training'?lang('Entraînement','Training'):m.occasion==='meet'?lang('Compétition','Meet'):lang('Non classée','Unclassified');
 let varFilter='',contextFilter='';
-import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,poseAt,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
+import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
 const $=sel=>document.querySelector(sel), $$=sel=>[...document.querySelectorAll(sel)];
 const names=labelsFor(lifts),votes=labelsFor(votesFR),criteria=labelsFor(rules),statuses=labelsFor(statusesFR);
 const colors={A:'#c4f765',B:'#74d6ff',C:'#ffb378'}, labels=labelsFor({start:'Départ',bottom:'Point bas',push:'Montée',top:'Fin'});
@@ -56,6 +60,7 @@ const setLabel=m=>weight(m)+(m.reps?' × '+m.reps:'');
 const modal=$('#modal'), panel=$('#panel');
 let savedKey='Session locale';
 let all=[],book=[],canPose=false,personal=false,initial, A,B,C, focus='A', tab='measures', drawing, trail=true, pose=false, loop=false, muted=true, single=false, chart='height', sync='bottom', playing=false, raf=0, msgTimer, requestId=0;
+let trash=[],inTrash=false;
 let draft='', kind='Observation', bound, bookFilter='', videoFilter='', liftFilter='', pendingSensor=false, dirty=false;
 const screens=()=>[A,B,C].filter(Boolean);
 const pane=id=>screens().find(p=>p.id===id);
@@ -66,7 +71,7 @@ const sec=p=>p.info.pts[p.f];
 const timeOf=(p,f)=>p.info.pts[f];
 const fixedFrame=(p,f)=>clamp(f,0,p.info.frames-1);
 const segmentMetrics=p=>summary(p.state,p.info,rep(p));
-let device='none';
+let device='none',simulationOnly=false;
 const sensor=p=>reading(p,rep(p));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function message(text,err=false){
@@ -128,7 +133,7 @@ window.addEventListener('beforeunload',e=>{if(dirty||draft.trim()){e.preventDefa
 async function refresh(rescan=false){
  if(rescan)await api('refresh',{});
  const data=await api('catalog');
- device=data.tracker;all=data.items;book=data.notes;canPose=data.pose;personal=data.personal;initial=data.opening;
+ device=data.tracker;simulationOnly=!!data.simulationOnly;all=data.items;book=data.notes;trash=data.trash||[];canPose=data.pose;personal=data.personal;initial=data.opening;
  $('#count').textContent=all.length;
  $('#pending').textContent=all.filter(concealed).length||'';
 }
@@ -352,12 +357,13 @@ async function findAutomatic(p,explicit=false){
   if(!result.segments.length){
    message(ui('Aucune montée fiable. Choisis « Suivre la barre » ou ajoute une répétition.'),true);return;
   }
-  const apply=v=>{v.anchors=result.anchors;v.points=result.points;v.segments=result.segments;v.automatic=true};
+  const apply=v=>{v.anchors=result.anchors;v.points=result.points;v.segments=result.segments;v.automatic=true;v.autoTarget=result.target||"plate";v.cuePoints=result.cuePoints||{}};
   if(s.rev)await commit(pane,apply);else apply(s);
   refreshPassages(pane);
-  message(`${ui("Vidéo")} `+pane.id+' · '+countHint(pane)+` ${ui("· Vérifie le point suivi et chaque montée.")}`);
+  message(`${ui("Vidéo")} ${pane.id} · ${countHint(pane)} `+
+    (result.points.length?ui("· Vérifie le point suivi et chaque montée."):lang('· Repères temporels à vérifier','· Check suggested times')));
  }catch(err){if(screens().some(v=>v.state===s))problem(err)}
- finally{running.delete(s);if(A)statusBar()}
+ finally{running.delete(s);if(A)statusBar();if(tab==='measures'&&chosen()?.state===s)renderPanel()}
 }
 function cancelAdding(){
  adding=null;$('#finder').hidden=true;
@@ -490,18 +496,6 @@ function swap(p){
 }
 
 
-function markText(m){
- const [a,b,c]=m.pts;
- if(m.type==='angle')return fmt(angle(a,b,c),1)+'°';
- if(m.type==='trunk')return fmt(vertical(a,b),1)+ui('° / verticale');
- if(m.type==='line')return fmt(dist(a,b),1)+' px';
- if(['depth','elbow'].includes(m.type)){
-  const dy=b[1]-a[1];
-  return fmt(Math.abs(dy),1)+' px '+(Math.abs(dy)<.5?ui('≈ même niveau'):dy>0?ui('plus bas'):ui('plus haut'));
- }
- if(m.type==='shoulder')return fmt(Math.abs(b[0]-a[0]),1)+' px · '+(b[0]<a[0]?'gauche':'droite');
- return m.type==='vertical'?ui('Verticale'):ui('Horizontale');
-}
 function draw(p){
  const {canvas,info,state,f}=p,ctx=canvas.getContext('2d'),{w,h}=info;
  const unit=Math.max(1,1/(p.scale||1)),color=colors[p.id];
@@ -515,15 +509,27 @@ function draw(p){
  function dot([x,y],c,r=3){
   ctx.beginPath();ctx.arc(x,y,r*unit,0,2*Math.PI);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#101519';ctx.lineWidth=1.2*unit;ctx.stroke();
  }
+ const tags=[];
  function tag([x,y],text,c){
   ctx.font=`600 ${12*unit}px Segoe UI,sans-serif`;
   const width=ctx.measureText(text).width+12*unit;
-  x=clamp(x+9*unit,0,w-width);y=clamp(y-14*unit,12*unit,h-12*unit);
+  const box=labelPosition(x,y,width,unit,w,h,tags);tags.push(box);
+  x=box.x;y=box.y;
   ctx.fillStyle='#0b1014ec';ctx.beginPath();ctx.roundRect(x,y-11*unit,width,21*unit,4*unit);ctx.fill();
   ctx.fillStyle=c;ctx.fillText(text,x+6*unit,y+4*unit);
  }
  const points=state.points;
  const r=(single&&rep(p))||state.segments.find(s=>s.start<=f&&s.top+.5*info.fps>=f);
+ // Short matches are drawn only on observed frames, outside the velocity model.
+ const hint=state.automatic&&!points.length&&state.cuePoints?.[f];
+ if(trail&&hint){
+  const tail=[];
+  for(let j=f;j>=Math.max(0,f-Math.round(info.fps*.22))&&state.cuePoints[j];j--)tail.push(state.cuePoints[j]);
+  path(tail,'#ffc668',2,[3,3]);
+  ctx.beginPath();ctx.arc(hint[0],hint[1],10*unit,0,2*Math.PI);
+  ctx.lineWidth=4*unit;ctx.strokeStyle='#151d24';ctx.stroke();ctx.lineWidth=2*unit;ctx.strokeStyle='#ffc668';ctx.stroke();
+  dot(hint,'#ffc668',2);
+ }
  if(trail&&points.length){
   if(r){
    if(points[r.push])path([[points[r.push][0],0],[points[r.push][0],h]],'#fafbfcb0',1,[3,6]);
@@ -538,12 +544,12 @@ function draw(p){
    dot(q,color,2.7);
   }
  }
- const row=pose&&poseAt(p.pose,f);
+ const row=pose&&poseReview(p,f).row;
  if(row){
   for(const off of [0,7]){
    const col=off?'#ffcf79':'#70ebf5',pts=row.slice(off,off+7);
    path([pts[2],pts[1],pts[0],...pts.slice(3)],col,1.8);
-   pts.forEach(q=>q&&dot(q,col));
+   pts.forEach(q=>q&&dot(q,q.length===2?'#ffdc62':col,q.length===2?4.5:3));
    const angles=bodyAngles(row,off);
    if(!B||p.zoom>1)for(const [k,i] of [['Coude',1],['Genou',4]])if(Number.isFinite(angles[k]))tag(pts[i],fmt(angles[k],0)+'°',col);
   }
@@ -579,7 +585,7 @@ function draw(p){
   else if(b&&m.type==='shoulder')path([b,[a[0],b[1]]],cc);
   else if(b)path(m.pts,cc);
   m.pts.forEach(q=>dot(q,cc,3.5));
-  if(!m.temp&&b)tag(b,m.type==='scale'?fmt(m.mm,1)+' mm':markText(m),cc);
+  if(!m.temp&&b)tag(b,m.type==='scale'?fmt(m.mm,1)+' mm':markText(m,state),cc);
  }
  const stamp=p.root.querySelector('.stamp'),phase=p.root.querySelector('.phase');
  if(!stamp)return;
@@ -589,6 +595,7 @@ function draw(p){
  stamp.textContent=fmt(sec(p),3)+' s  ·  '+(p.f+1);
  let word=!r?'':f<r.start?ui('Départ'):f<r.bottom?(state.lift==='deadlift'?ui('Au sol'):ui('Descente')):f<r.push?ui('Bas'):f<r.top?ui('Montée'):r.status==='short'||r.status==='partial'?ui('Fin à revoir'):ui('Fin');
  if(p!==A&&(sec(A)+offset(p)<0||sec(A)+offset(p)>p.info.pts.at(-1)))word=ui('Hors plage');
+ else if(trail&&hint)word=lang('Manchon · à vérifier','Sleeve · check');
  else if(trail&&points.length&&!points[f])word=ui('Suivi perdu');
  phase.hidden=!word;phase.textContent=word;phase.classList.toggle('lost',word===ui('Suivi perdu'));
 }
@@ -693,6 +700,7 @@ function zoomAt(p,z,x,y){
  p.zoom=clamp(z,1,5);p.cx=p.zoom===1?.5:x/p.info.w;p.cy=p.zoom===1?.5:y/p.info.h;fit(p);draw(p);
 }
 const hints=labelsFor({
+ joint:[''],aimPlate:[''],
  track:['Vise le centre du manchon ou du disque.'],zoom:['Clique sur la zone à agrandir.'],
  scale:['Premier bord de la longueur connue.','Second bord, dans le plan du point suivi.'],
  angle:['Premier segment','Sommet de l’angle','Fin du second segment'],
@@ -704,7 +712,7 @@ const hints=labelsFor({
 });
 function cancelDraw(){drawing=null;$('#prompt').hidden=true;$('#screens').classList.remove('drawing');screens().forEach(draw)}
 function promptDraw(){
- $('#prompt').hidden=false;$('#prompt').textContent=drawing.slot+'  ·  '+hints[drawing.type][drawing.pts.length]+`   ${ui("(Échap pour annuler)")}`;
+ $('#prompt').hidden=false;$('#prompt').textContent=drawing.slot+'  ·  '+(drawing.hint||(drawing.type==='joint'?jointLabel(drawing.joint):hints[drawing.type][drawing.pts.length]))+`   ${ui("(Échap pour annuler)")}`;
 }
 function begin(type,slot=focus,extra={}){
  close();pause();cancelDraw();drawing={type,slot,pts:[],...extra};
@@ -716,18 +724,32 @@ async function tap(e,p){
  if(p.id!==drawing.slot)return message(`${ui("Place le point sur la vidéo")} `+drawing.slot+'.');
  const q=coord(p,e);drawing.pts.push(q);
  if(drawing.pts.length<hints[drawing.type].length){promptDraw();draw(p);return}
- const {type,pts,mm,reset,radius,calibration}=drawing;cancelDraw();
+ const {type,pts,mm,reset,radius,calibration,joint,frame,frontSide,hint:drawingHint}=drawing;cancelDraw();
+ if(type==='aimPlate')return detectPlate(q);
+ if(type==='joint')return setPoint(p,joint,frame,q);
  if(type==='zoom')return zoomAt(p,p.zoom>1?1:2.3,...q);
  if(type==='track'){
   const hadTrack=p.state.anchors.length>0;
   const anchors=(reset?[]:p.state.anchors.filter(a=>a.frame!==p.f)).concat([{frame:p.f,x:q[0],y:q[1],r:radius||21}]);
   const data=await job('track/'+p.meta.id,{sha:p.info.sha,lift:p.state.lift,anchors},`${ui("Suivi de la barre ·")} `+p.id);
   const old=p.state.segments;
+  if(frontSide!==undefined){
+   const count=data.segments.filter(kept).length,covered=data.points.filter(Boolean).length;
+   if(!count||covered<p.info.frames*.95){
+    const summary=lang(`Images avec un point · ${covered} / ${p.info.frames}. Montées à vérifier · ${count}.`,`Frames with a point · ${covered} / ${p.info.frames}. Reps to check · ${count}.`);
+    const advice=lang('Appliquer ce suivi fragile ? Annule pour essayer l’autre côté ou choisir un point toi-même. Ton tracé actuel sera conservé.','Use this unreliable track? Cancel to try the other side or choose your own point and keep the current path.');
+    if(!confirm(summary+'\n\n'+advice))return frontGuide();
+   }
+  }
+  if(reset&&losesTrack(p.state,data)&&!confirm(lang(
+   'Le nouveau suivi couvre moins d’images ou ne retrouve aucun passage. Remplacer le tracé actuel ? Annuler conserve ton analyse et ton échelle.',
+   'The new track covers fewer frames or found no reps. Replace your current track? Cancel keeps the analysis and scale.'
+  )))return;
   let keep=old.length>0&&old.some(s=>s.edited||Object.keys(s.assess||{}).length||Object.keys(s.events||{}).length);
   if(old.length&&!keep)keep=!confirm(data.segments.length+` ${ui("passages repérés. Remplacer les")} `+old.length+` ${ui("découpages précédents ? Annuler conserve le découpage et applique le tracé.")}`);
   await commit(p,s=>{
-   s.points=data.points;s.anchors=anchors;s.automatic=false;
-   if(calibration||reset&&hadTrack)s.scale=calibration||null;
+   s.points=data.points;s.anchors=anchors;s.automatic=false;delete s.autoTarget;delete s.cuePoints;
+   if(calibration||reset&&(hadTrack||drawingHint))s.scale=calibration||null;
    if(!keep)s.segments=data.segments;
   });
   for(const v of screens().filter(v=>v.state===p.state))v.index=clamp(v.index,0,Math.max(0,v.state.segments.length-1));
@@ -797,6 +819,23 @@ function estimateDetails(p,estimate,profile){
  }
  return html;
 }
+const transientPasses=new WeakMap();
+function probePanel(p){
+ const review=transientPasses.get(p);
+ if(!review||review.rev!==p.state.rev||review.lift!==p.state.lift)
+  return btn('probePasses',lang('Retester le comptage sans enregistrer','Recheck count without saving'),'','quiet');
+ const list=review.segments;
+ const summary=lang('Retenues dans la fiche','Kept in review')+' · '+p.state.segments.filter(kept).length+
+   ' / '+lang('Nouvel essai','New check')+' · '+list.filter(kept).length;
+ const options=list.map((r,i)=>opt(i,'R'+(i+1)+' · '+fmt(timeOf(p,r.push),2)+' – '+fmt(timeOf(p,r.top),2)+' s'+
+   (kept(r)?'':' · '+lang('court','short')),i===review.index)).join('');
+ const controls=options?`<select id="probeRep" aria-label="${lang('Passage proposé','Suggested interval')}">${options}</select>
+  <div class="line">${btn('probeTime',lang('Voir le départ','View start'),'data-phase="push"','quiet')}${btn('probeTime',lang('Voir le sommet','View top'),'data-phase="top"','quiet')}</div>`:
+  `<p>${lang('Aucun passage fiable sur ce nouvel essai.','No reliable interval in this check.')}</p>`;
+ return group(lang('Essai temporaire','Temporary check'),`<p>${summary}</p>${controls}
+  <p>${lang('Seule la position de lecture change. Le tracé, les repères et les mesures restent ceux de la fiche.','Only the playhead moves. The path, markers and measurements still come from the saved review.')}</p>
+  ${btn('probeEnd',lang('Fermer l’essai','Close check'),'','quiet')}`);
+}
 function measures(){
  const ps=screens(),p=chosen(),s=p.state,r=rep(p),m=p.meta,values=ps.map(v=>segmentMetrics(v)),sens=sensorSet(s,m);
  const kind=tracker(p),sourceName=labelFor(kind);
@@ -832,6 +871,8 @@ function measures(){
  (r&&['short','partial'].includes(r.status)?`<p class="amber">${ui("Course partielle ou courte. Les chiffres décrivent uniquement ce passage.")}</p>`:'')+
  (ps.some(v=>rep(v)&&!v.state.scale)?`<p>${ui("Calibre une distance pour mesurer directement la vidéo en m/s.")}</p>`:'')+
  `<div class="line">${btn('track',icon('trail')+(s.points.length?ui('Ajuster le suivi'):ui('Suivre la barre')),'',s.points.length?'':'primary')}${btn('calibrate',s.scale?ui('Échelle ✓'):ui('Calibrer'))}</div>`);
+ if(!concealed(m))html=html+loadButton(m);
+ if(!running.has(s)&&automaticLift(s)&&!concealed(m))html+=probePanel(p);
  if(running.has(s))html=group(ui('Détection en cours'),`<p>${ui("Tu peux lire la vidéo entière pendant la recherche du disque et des montées.")}</p>`)+html;
  else if(!s.points.length)html=group(ui('Démarrage rapide'),btn('circle',icon('zoom')+` ${ui("Détecter le disque")}`,'','primary')+`<p>${ui("Choisis une image où le disque est entièrement visible. Confirme son contour pour proposer une échelle et suivre le centre.")}</p>`)+html;
  else if(kind==="repone"&&s.scale&&sensor(p)?.avg&&segmentMetrics(p).avg){
@@ -840,7 +881,21 @@ function measures(){
  }
  const explanation=estimateDetails(p,estimated[ps.indexOf(p)],profiles[ps.indexOf(p)]);
  if(sens||!m.sensors.length||m.lift!==s.lift)html+=explanation;
- if(s.automatic)html+=group(ui('Suivi automatique'),`<p>${ui("Vérifie que le point reste au centre du disque sur toutes les répétitions. Corrige le suivi si nécessaire.")}</p>`);
+ if(s.automatic&&!s.points.length){
+  const reason=s.autoTarget==='rim'?lang('Centre trop près du bord ou hors champ. Le bord du disque peut aider à retrouver les montées.','Hub near the edge or out of view. The rim can help locate pulls.'):
+   s.autoTarget==='motion'?lang('Le mouvement et les retours du manchon suggèrent ces passages. Le cercle ambré disparaît dès que le repère devient incertain.','Motion and recurring sleeve matches suggest these intervals. The amber ring disappears when the match is uncertain.'):
+   lang('Un petit repère mobile près du manchon peut aussi suivre la main.','A small moving feature near the sleeve can also follow the hand.');
+  const checks=[];
+  if(r){
+   const frames=Object.keys(s.cuePoints||{}).map(Number).filter(f=>f>=r.push&&f<=r.top+Math.round(p.info.fps*.15));
+   const visible=frames.sort((i,j)=>Math.abs(i-r.top)-Math.abs(j-r.top))[0];
+   const jumpBtn=(f,label)=>btn('cueJump',label,`data-f="${f}" data-slot="${p.id}"`,'quiet');
+   checks.push(jumpBtn(r.push,lang('Départ estimé','Estimated start')),jumpBtn(r.top,lang('Sommet estimé','Estimated top')));
+   if(visible!==undefined)checks.push(jumpBtn(visible,lang('Voir le manchon','Show sleeve')));
+  }
+  html=group(lang('Passages à vérifier','Check suggested intervals'),`<p>${reason} ${lang('Vérifie chaque départ et chaque sommet. Ces repères ne mesurent pas la vitesse de la barre.','Check each start and top. These cues do not measure bar velocity.')}</p><div class="line">${checks.join('')}</div>`)+html;
+ }else if(s.automatic)html+=group(ui('Suivi automatique'),`<p>${ui("Vérifie que le point reste au centre du disque sur toutes les répétitions. Corrige le suivi si nécessaire.")}</p>`);
+ if(!running.has(s)&&!concealed(m))html=benchPanel(p,{btn,lang,fmt,group})+html;
  let body='';
  if(sensor(p)?.duration&&r&&Math.abs(segmentMetrics(p).up-sensor(p).duration)>.2)html+=`<div class="cell"><p class="amber">${ui("Écart de durée ·")} ${fmt(Math.abs(segmentMetrics(p).up-sensor(p).duration))} s</p><p>${ui("La vidéo suit un point du disque ou du manchon. Vérifie les bornes de montée dans Repères. Le capteur peut retenir un autre intervalle.")}</p></div>`;
  if(m.sensors.length&&m.lift===s.lift){
@@ -873,18 +928,23 @@ function measures(){
    return `<tr class="${i===p.index?'selected':''}"><td>${btn('rep','R'+(i+1)+(['short','partial'].includes(a.status)?' ?':''),`data-i="${i}" data-slot="${p.id}"`,'quiet')}</td><td>${fmt(v.up)} s</td><td>${metric(v,'avg',true)}</td>${show?'<td>'+fmt(derived[i]?.avg,3)+'</td>':''}${kind==='none'?'':'<td>'+(q?.avg?fmt(q.avg,3)+(show?'':' m/s'):q?.peak?lang('Pic ','Peak ')+fmt(q.peak,3):'—')+'</td>'}</tr>`;
   }).join('')}</tbody></table>${show?`<p>${ui("¹ Estimation avec les autres répétitions et moyenne RepOne en m/s.")}</p>`:''}${agreement}`);
  }
- return (concealed(m)?studies.strip(m):'')+devicePanel(p,{btn})+html+source(p);
+ return (concealed(m)?studies.strip(m):'')+devicePanel(p,{btn,detecting:running.has(p.state)})+html+source(p);
 }
 function source(p){
  const m=p.meta;
  return group(ui('Vidéo source'),`<p style="overflow-wrap:anywhere">${esc(m.file)}</p><p>${p.info.w} × ${p.info.h} · ${p.info.frames} ${ui("images ·")} ${fmt(p.info.fps)} ${ui("i/s")}</p>${m.dateWarning?`<p class="amber">${ui("Date du nom incohérente avec la semaine. Vérification nécessaire.")}</p>`:''}${btn('metadata',ui('Décrire la série'))}`);
 }
-function poseInfo(p){
- const row=poseAt(p.pose,p.f);
- if(!pose||!row)return '<p>'+(pose?ui('Articulations non détectées à cet instant. Utilise les angles manuels.'):ui('Active la posture pour estimer les angles visibles.'))+'</p>';
- const l=bodyAngles(row),r=bodyAngles(row,7);
- const show=v=>v===null?'—':fmt(v,0)+'°';
- return `<table><thead><tr><th>${ui("Estimation 2D")}</th><th class="blue">${ui("Gauche")}</th><th class="amber">${ui("Droite")}</th></tr></thead><tbody>${Object.keys(l).map(k=>`<tr><td>${ui(k)}${k==='Tronc'?` ${ui("/ verticale")}`:''}</td><td>${show(l[k])}</td><td>${show(r[k])}</td></tr>`).join('')}</tbody></table>`;
+function poseInfo(p){return poseReport(p,pose)}
+async function setPoint(p,joint,frame,point){
+ if(frame!==p.f||p!==chosen())throw Error(lang('Image modifiée. Rouvre la correction.','Frame changed. Reopen the editor.'));
+ close();pose=true;
+ await commit(p,s=>{
+  const changes=s.poseEdits??={},row=changes[frame]??={};
+  if(point===undefined)delete row[joint];else row[joint]=point;
+  if(!Object.keys(row).length)delete changes[frame];
+  if(!Object.keys(changes).length)delete s.poseEdits;
+ });
+ drawAll();
 }
 function markers(){
  const p=chosen(),r=rep(p),s=p.state;
@@ -894,9 +954,12 @@ function markers(){
  <table>${phases.map(tr).join('')}</table><p>${ui("Les temps sont proposés d’après le tracé. Positionne la vidéo, puis choisis « Placer ici » pour les corriger.")}</p>`:`<p>${ui("Repère la barre ou définis les phases manuellement.")}</p>`)+
  `<div class="line">${btn('newrep',ui('+ Répétition'),`data-slot="${p.id}"`)}${btn('track',ui('Suivre la barre'))}</div>`)+
  group(ui('Revoir la série'),`<div class="line">${btn('rescan',ui('Chercher les montées'),`data-slot="${p.id}"`)}${r?btn('removeRep',ui('Retirer R')+(p.index+1),`data-slot="${p.id}"`,'quiet'):''}</div><p>${ui("Lecture entière avec V. Pour ajouter une répétition, appuie sur R puis place le curseur au début de la montée.")}</p>`)+
- group(ui('Position du corps'),`<div id="poseInfo">${poseInfo(p)}</div>${btn('detect',`${ui("Analyser")} `+(r?ui('cette répétition'):ui('les 4 s autour de l’image')))}<p>${ui("Angles projetés. Les disques, vêtements et montants peuvent masquer ou déplacer les articulations estimées.")}</p>`)+
- group(ui('Tracés sur image'),`<div class="line">${btn('draw',ui('+ Tracer'))}${btn('calibrate',ui('Échelle'))}</div>`+
- s.marks.map((m,i)=>spread(timeLink(p,m.frame),`<span>${markText(m)}</span>`+btn('erase',icon('close'),`data-i="${i}" title="${ui("Retirer ce tracé")}"`,'icon'))).join(''))+source(p);
+ group(ui('Position du corps'),`<div id="poseInfo">${poseInfo(p)}</div>
+ ${btn('points',lang('Corriger les points','Correct landmarks'),'','pointEdit')}
+ ${btn('detect',`${ui("Analyser")} `+(r?ui('cette répétition'):ui('les 4 s autour de l’image')))}<p>${ui("Angles projetés. Les disques, vêtements et montants peuvent masquer ou déplacer les articulations estimées.")}</p>`)+
+ group(ui('Tracés sur image'),`<div class="line">${btn('draw',ui('+ Tracer'))}${btn('calibrate',ui('Échelle'))}</div>
+ <p>${s.scale?lang('Distances projetées en cm. La référence orange est en mm.','Projected lengths in cm. The orange reference is in mm.'):lang('Distances en pixels. Calibre une longueur connue pour les convertir en cm.','Lengths in pixels. Calibrate a known length to convert to cm.')}</p>`+
+ s.marks.map((m,i)=>spread(timeLink(p,m.frame),`<span>${markText(m,s)}</span>`+btn('erase',icon('close'),`data-i="${i}" title="${ui("Retirer ce tracé")}"`,'icon'))).join(''))+source(p);
 }
 const events=labelsFor({
  squat:{squat:'Squat',rack:'Rack'},
@@ -988,9 +1051,15 @@ function noteContext(n){
  return [n.date,n.exercise||names[n.lift],n.weight?n.weight+' '+(n.unit||''):'',n.rpe!=null?'RPE '+n.rpe:'',
   n.avg!=null?(n.tracker?esc(n.tracker)+' '+fmt(n.avg,3)+' m/s':'RepOne '+fmt(n.avg)+` ${ui("m/s (série")} `+n.number+')'):'',...(n.angles||[]).map(a=>fmt(a,1)+'°')].filter(Boolean).join(' · ');
 }
-function noteBox(n,lookup=false){
+function noteBox(n,lookup=false,deleted=false){
+ const ref=`data-id="${n.id}" data-sha="${n.sha}"`;
+ const controls=deleted?btn('noteRestore',lang('Restaurer','Restore'),ref,'quiet'):
+  btn('noteEdit',lang('Modifier','Edit'),ref,'quiet')+btn('noteDelete',lang('Supprimer','Delete'),ref,'quiet');
+ if(deleted)return `<div class="cell stack"><strong>${esc(ui(n.kind))}</strong>${pill(noteContext(n))}<div class="note">${esc(n.text)}</div>${controls}</div>`;
+
  return `<div class="cell stack">${spread('<strong>'+esc(ui(n.kind))+'</strong>',btn('revisit',(n.rep?'R'+n.rep+' · ':'')+fmt(n.time,3)+' s',`data-id="${n.id}"`,'quiet'))}
  ${lookup?pill(n.source.split('/').at(-1)):''}${pill(noteContext(n))}<div class="note">${esc(n.text)}</div>
+ <div class="noteTools">${controls}</div>
  ${lookup&&A&&n.sha!==A.info.sha&&getItem(n.video)?btn('revisit',ui('Comparer dans B'),`data-id="${n.id}" data-slot="B"`,'quiet'):''}</div>`;
 }
 const ownNotes=p=>book.filter(n=>n.sha===p.info.sha);
@@ -1080,21 +1149,72 @@ function filterVideos(slot){
   return btn('open',`<span><strong>${esc(liftLabel(m))} · ${esc(setLabel(m))}</strong><small>${esc(dated(m))}${m.occasion?' · '+occasion(m):''}${m.rpe?' · RPE '+esc(m.rpe):''}${m.week?' · '+esc(m.week):''}${needsSensor(m)?' · '+m.sensors.length+` ${ui("choix RepOne")}`:m.sensors.length>1?` ${ui("· RepOne associé")}`:''}</small></span><span class="${flag?'lime':''}">${flag} ›</span>`,`data-id="${m.id}" data-slot="${slot}" title="${esc(m.file)}"`,'row');
  }).join('')||`<p>${ui("Aucune vidéo pour cette recherche.")}</p>`;
 }
-function openBook(){
- openModal(ui('Carnet technique'),`<div class="stack"><input type="search" id="bookSearch" placeholder="${ui("Rechercher un mouvement, une note ou une date")}" aria-label="${ui("Rechercher dans le carnet")}">
+function openBook(deleted=false,filter=''){
+ inTrash=deleted;bookFilter=filter;
+ openModal(deleted?lang('Corbeille du carnet','Notebook trash'):ui('Carnet technique'),`<div class="stack">
+ <div class="spread"><strong>${deleted?lang('Notes supprimées','Deleted notes'):lang('Toutes les notes','All notes')} · ${(deleted?trash:book).length}</strong>
+ ${btn(deleted?'book':'openTrash',deleted?lang('Retour au carnet','Back to notebook'):lang('Corbeille','Trash')+' · '+trash.length,'','quiet')}</div>
+ <input type="search" id="bookSearch" placeholder="${ui("Rechercher un mouvement, une note ou une date")}" aria-label="${ui("Rechercher dans le carnet")}">
  <div class="list" id="bookList"></div><p>${ui("Notes privées stockées dans des fichiers Markdown sur ce PC.")}</p></div>`);
- bookFilter='';filterBook();
+ $('#bookSearch').value=filter;filterBook();
+}
+function noteDialog(d,action){
+ const fromBook=!!$('#bookList')&&modal.open;
+ const removed=action==='restore';
+ const n=(removed?trash:book).find(row=>row.id===d.id&&row.sha===d.sha);
+ if(!n)return;
+ const back=()=>fromBook?openBook(removed,bookFilter):close();
+ const edit=action==='edit';
+ const title=edit?lang('Modifier la note','Edit note'):removed?lang('Restaurer cette note ?','Restore this note?'):lang('Supprimer cette note ?','Delete this note?');
+ openModal(title,`<div class="stack">
+  ${pill(noteContext(n))}<small>${fmt(n.time,3)} s${n.rep?' · R'+n.rep:''}</small>
+  ${edit?`<label>${lang('Catégorie','Category')}<select id="editKind">${kinds.map(k=>opt(k,ui(k),k===n.kind)).join('')}</select></label>
+    <label>Note<textarea maxlength="4000" id="editText">${esc(n.text)}</textarea></label>
+    <p>${lang('L’image, la répétition et les mesures d’origine sont conservées.','Original frame, rep and measurements will be preserved.')}</p>`:
+    `<div class="note">${esc(n.text)}</div><p>${removed?lang('La note reviendra dans le carnet à son instant d’origine.','The note will return to its original timestamp.'):lang('La note sera déplacée dans la corbeille du carnet. Tu pourras la restaurer.','This note will move to notebook trash. You can restore it later.')}</p>`}
+  <div class="line"><button id="cancelNote">${lang('Annuler','Cancel')}</button><button class="${action==='trash'?'trashNote':'primary'}" id="confirmNote">${edit?lang('Enregistrer','Save'):removed?lang('Restaurer','Restore'):lang('Mettre à la corbeille','Move to trash')}</button></div></div>`);
+ $('#cancelNote').onclick=back;
+ const confirmNote=$('#confirmNote');
+ if(edit){
+  const field=$('#editText');field.focus();
+  field.oninput=()=>{confirmNote.disabled=!field.value.trim()};
+ }
+ confirmNote.onclick=async()=>{
+  if(dirty)return;
+  dirty=true;confirmNote.disabled=true;
+  try{
+   const data={action,id:n.id,sha:n.sha,version:n.version};
+   if(edit)Object.assign(data,{kind:$('#editKind').value,text:$('#editText').value});
+   const updated=await api('notes',data);
+   book=updated.notes;trash=updated.trash;
+   if(A)renderPanel();
+   if(confirmNote.isConnected)back();
+   message(edit?lang('Note modifiée.','Note updated.'):removed?lang('Note restaurée.','Note restored.'):lang('Note déplacée dans Carnet → Corbeille.','Moved to Notebook → Trash.'));
+  }catch(e){
+   confirmNote.disabled=false;
+   if(e.message==='noteChanged'){
+    await refresh().catch(()=>{});
+    message(lang('Cette note a changé. Rouvre le carnet pour relire la dernière version.','Note changed. Reopen the notebook to review the latest version.'),true);
+   }else problem(e);
+  }finally{dirty=false}
+ };
 }
 function filterBook(){
  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll(',','.');
  const terms=norm(bookFilter.trim()).split(/\s+/);
- const rows=book.filter(n=>{
+ const collection=inTrash?trash:book;
+ const rows=collection.filter(n=>{
   const haystack=norm([n.date,n.week,n.source,n.lift,n.kind,ui(n.kind),n.text,noteContext(n)].join(' '));
   return terms.every(t=>haystack.includes(t));
  });
- $('#bookList').innerHTML=rows.map(n=>noteBox(n,true)).join('')||`<p>${ui("Aucune note ici pour le moment.")}</p>`;
+ const empty=!collection.length?(inTrash?lang('La corbeille est vide.','Trash is empty.'):ui('Aucune note ici pour le moment.')):
+  lang('Aucun résultat pour cette recherche.','No matching notes.');
+ $('#bookList').innerHTML=rows.map(n=>noteBox(n,true,inTrash)).join('')||`<p>${empty}</p>${collection.length?btn('clearNoteFilter',lang('Effacer la recherche','Clear search'),'','quiet'):''}`;
 }
 const variantOptions=lift=>presets[lift].map(n=>opt(n,n,false)).join('');
+function loadButton(m){
+ return concealed(m)?'':btn('estimateLoad',lang('Estimer la charge','Estimate load'),'','quiet');
+}
 function changeMeta(){
  const p=chosen(),m=p.meta;
  openModal(`${ui("Décrire la série")} `+p.id,`<div class="stack">
@@ -1108,6 +1228,7 @@ function changeMeta(){
  <label>${ui("Unité")}<select id="unit">${opt('kg','kg',m.unit==='kg'||!m.weight)}${opt('lb','lb',m.weight&&m.unit==='lb')}</select></label>
  <label>${ui("Rép.")}<input type="number" min="1" max="80" id="qty" value="${m.reps||''}"></label>
  <label>RPE<input type="number" min="0" max="10" id="effort" step=".5" value="${m.rpe||''}"></label></div>
+ ${loadButton(m)}
  <p>${lang('La fiche reste locale. Une modification peut suspendre une association de capteur.','Set details stay local. Editing them may suspend a tracker link.')}</p>
  ${btn('saveMeta',ui('Enregistrer'),'','primary')}</div>`);
 }
@@ -1116,40 +1237,74 @@ function drawModal(){
  openModal(`${ui("Tracer sur l’image")} `+focus,`<div class="stack">${slotControl()}<div class="choice">${Object.entries(toolNames).map(([type,label])=>btn('tool',label,`data-type="${type}"`)).join('')}</div>
  <p>${ui("Utilise le zoom pour placer chaque point. Les tracés restent sur l’image choisie et se retrouvent dans Repères.")}</p>${btn('calibrate',ui('Calibrer une distance'))}</div>`);
 }
-let circles=[],circleIndex=0;
-async function detectPlate(){
- const p=chosen();pause();close();
- circles=await api('plates/'+p.meta.id,{frame:p.f});circleIndex=0;
- if(!circles.length){trackModal();return message(ui('Aucun contour complet trouvé. Choisis un point à la main ou change d’image.'))}
- openModal(`${ui("Vérifier le disque ·")} `+p.id,`<div class="stack">
-  <canvas id="circlePreview" width="${p.info.w}" height="${p.info.h}" style="width:100%;height:35vh;object-fit:contain;background:#090b0d"></canvas>
-  <div class="line">${circles.map((v,i)=>btn('candidate',`${ui("Cercle")} `+(i+1),`data-i="${i}"`)).join('')}</div>
-  <p>${ui("Vérifie le contour extérieur et le centre. Si le cercle est déformé par la perspective ou décalé, utilise le placement manuel.")}</p>
-  <label>${ui("Diamètre réel du disque en mm")}<input type="number" min="10" max="5000" id="diameter" value="450"></label>
-  ${btn('acceptCircle',ui('Confirmer le diamètre et suivre le centre'),'','primary')}
-  <div class="line">${btn('onlyCircle',ui('Suivre sans étalonner'))}${btn('track',ui('Placer à la main'))}</div>
-  ${p.state.points.length?`<p>${ui("Le suivi sera recalculé avec le nouveau point. Les repères corrigés seront conservés.")}</p>`:''}</div>`);
- previewCircle();
+let circleDialog,frontSelect;
+async function frontGuide(){
+ const p=chosen(),frame=p.f;
+ pause();close();
+ const ends=await api('barends/'+p.meta.id,{frame});
+ if(chosen()!==p||p.f!==frame||modal.open)return;
+ if(ends.length!==2){
+  trackModal();
+  return message(lang('Barre peu visible. Place un point à la main ou change d’image.','Bar is unclear. Place a point manually or choose another frame.'));
+ }
+ const title=lang('Vue de face','Front view');
+ openModal(title+' · '+p.id,`<div class="stack">
+ <p>${lang('Vérifie les deux cercles. Choisis une jonction ou un bout de manchon qui reste visible. Si les cercles sont mal placés, place un point toi-même.','Check the two circles. Choose a visible sleeve end or plate junction that stays in frame. If both circles miss, place your own point.')}</p>
+ <canvas id="frontPreview" role="img" aria-label="${lang('Deux points proposés sur la barre','Two suggested points on the bar')}"></canvas>
+ <div class="frontChoices">${btn('takeEnd','1 · '+lang('Gauche','Left'),'data-i="0"')}${btn('takeEnd','2 · '+lang('Droite','Right'),'data-i="1"')}</div>
+ <p>${lang('Le suivi remplacera le tracé et effacera l’échelle. De face, ne calibre pas avec la largeur apparente du disque.','Tracking will replace the path and clear the scale. In a front view, never calibrate from the apparent plate width.')}</p>
+ ${btn('frontTrack',lang('Placer un point à la main','Place a point manually'),'','quiet')}</div>`);
+ const c=$('#frontPreview'),ctx=c.getContext('2d');
+ c.width=p.info.w;c.height=p.info.h;
+ ctx.drawImage(p.video,0,0,c.width,c.height);
+ const size=Math.max(10,Math.min(c.width,c.height)*.033);
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+size+'px sans-serif';
+ ends.forEach(({x,y},i)=>{
+  const color=i?'#85e1ff':'#a1fac5';
+  ctx.strokeStyle='#071519';ctx.lineWidth=.26*size;
+  ctx.beginPath();ctx.arc(x,y,.86*size,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=.14*size;ctx.stroke();
+  const tx=clamp(x,size,c.width-size),ty=y>3.4*size?y-2.1*size:y+2.1*size;
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(tx,ty,.77*size,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#071519';ctx.fillText(i+1,tx,ty+.03*size);
+ });
+ frontSelect=async i=>{
+  if(chosen()!==p||p.f!==frame)throw Error(lang('L’image a changé. Relance la détection.','Frame changed. Detect the bar again.'));
+  const {x,y}=ends[i],r=p.canvas.getBoundingClientRect();
+  begin('track',p.id,{radius:21,reset:true,hint:title,frontSide:i});
+  await tap({clientX:r.x+x*r.width/p.info.w,clientY:r.y+y*r.height/p.info.h},p);
+ };
 }
-function previewCircle(){
- const {x,y,radius}=circles[circleIndex],p=chosen(),c=$('#circlePreview'),ctx=c.getContext('2d');
- ctx.drawImage(p.video,0,0);ctx.strokeStyle=colors[p.id];ctx.lineWidth=5;
- ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.stroke();
- ctx.beginPath();ctx.moveTo(x-22,y);ctx.lineTo(x+22,y);ctx.moveTo(x,y-22);ctx.lineTo(x,y+22);ctx.stroke();
- $('[data-act="candidate"]').forEach((b,i)=>b.classList.toggle('on',i===circleIndex));
-}
-async function useCircle(withScale){
- const {x,y,radius}=circles[circleIndex],p=chosen(),r=p.canvas.getBoundingClientRect(),mm=+$('#diameter').value;
- if(withScale&&(mm<10||mm>5000))return message(ui('Vérifie le diamètre.'),true);
- const calibration=withScale?{pts:[[x,y-radius],[x,y+radius]],mm,frame:p.f}:null;
- begin('track',p.id,{radius:clamp(Math.round(radius*.29),15,46),reset:true,calibration});
- await tap({clientX:r.x+x*r.width/p.info.w,clientY:r.y+y*r.height/p.info.h},p);
+
+async function detectPlate(target){
+ const p=chosen(),frame=p.f;pause();close();
+ const circles=await api('plates/'+p.meta.id,{frame,target});
+ if(chosen()!==p||p.f!==frame||modal.open)return;
+ if(!circles.length){
+  trackModal();
+  return message(target?lang('Pas de contour à cet endroit. Place un point de suivi ou change d’image.','No outline there. Place a tracking point or change frames.'):lang('Aucun contour assez net. Essaie « Pointer le disque » ou change d’image.','No clear outline. Try “Point to a plate” or change frames.'));
+ }
+ circleDialog=chooseRim(p,circles,{openModal,btn,apply:async(rim,calibration,keepTrack)=>{
+  if(chosen()!==p||p.f!==frame)throw Error(lang('L’image a changé. Relance la détection.','Frame changed. Detect the plate again.'));
+  if(keepTrack){
+   await commit(p,s=>s.scale=calibration);
+   close();
+   return message(lang('Échelle enregistrée. Suivi et passages conservés.','Scale saved. Track and reps kept.'));
+  }
+  const {x,y}=rim,r=p.canvas.getBoundingClientRect();
+  begin('track',p.id,{radius:patchRadius(rim),reset:true,calibration});
+  await tap({clientX:r.x+x*r.width/p.info.w,clientY:r.y+y*r.height/p.info.h},p);
+ }});
 }
 function trackModal(){
  const p=chosen();
  openModal(`${ui("Suivre la barre ·")} `+p.id,`<div class="stack">
  <p>${ui("Arrête la vidéo sur une image nette. Clique ensuite au centre du bout du manchon ou du moyeu du disque le plus proche. Choisis un détail contrasté qui reste dans le cadre.")}</p>
  ${btn('circle',icon('zoom')+` ${ui("Détecter le disque sur cette image")}`)}
+ <div>${btn('aimPlate',lang('Pointer le disque','Point to a plate'),'','quiet')} <small>${lang('Plusieurs disques ou fond chargé ? Vise le centre du bon disque.','Crowded scene or several plates? Click the centre of the right plate.')}</small></div>
+ <div class="deviceHelp"><p>${lang('De face, les disques sont vus de biais. Choisis la jonction entre la barre et le disque, du côté où elle reste visible. Ce nouveau suivi remplace le tracé et retire l’ancienne échelle.','In a front view, the plates appear edge-on. Choose the point where the bar meets a plate on the side that stays visible. This resets the path and its previous scale.')}</p>
+ <div class="line">${btn('findBar',lang('Vue de face · repérer la barre','Front view · find the bar'))}
+ ${btn('frontTrack',lang('Placer un point','Place a point'),'','quiet')}</div></div>
  <label>${ui("Taille du détail")}<select id="radius"><option value="21">${ui("Manchon · moyen")}</option><option value="15">${ui("Petit détail")}</option><option value="35">${ui("Moyeu du disque")}</option><option value="50">${ui("Grand détail")}</option></select></label>
  ${p.state.anchors.length?`<p>${ui("Pour corriger une dérive, place le même point physique sur une autre image. Les")} ${p.state.anchors.length} ${ui("repères existants seront conservés.")}</p>${btn('anchor',ui('Ajouter ou corriger un point'),'','primary')}`:''}
  ${btn('anchor',p.state.anchors.length?ui('Repartir avec un autre point'):ui('Placer le point'),'data-reset="1"',p.state.anchors.length?'':'primary')}
@@ -1173,7 +1328,7 @@ function syncModal(){
  ${btn('close',ui('Terminé'),'','primary')}</div>`);
 }
 function help(){
- openModal(ui('Prise en main · 21.0'),`<div class="stack">
+ openModal(ui('Prise en main · 1.0.0'),`<div class="stack">
  ${group(ui('1 · Ouvrir une série'),`<p>${ui("Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.")}</p>`)}
  ${group(ui('2 · Suivre puis contrôler'),`<p>${ui("La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.")}</p>`)}
  ${group(ui('3 · Vérifier les vitesses'),`<p>${lang('Choisis ton capteur dans Menu → Paramètres. Sans capteur, calibre une distance connue. Pour un autre appareil que RepOne, vérifie les repères puis choisis Associer des vitesses dans Mesures.','Choose your tracker under Menu → Settings. Without a tracker, calibrate a known distance. For devices other than RepOne, check the markers, then use Link velocities in Measurements.')}</p><p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}
@@ -1240,15 +1395,16 @@ async function exportCoach(){
  const a=document.createElement('a');a.href='/exports/'+result.file;a.download=result.file;a.click();
  message(ui('ZIP prêt · deux extraits et une question. Aucun envoi.'));
 }
+let exportSettings;
 function exportDialog(){
  openModal(ui('Exporter la revue'),`<div class="stack">
  <p>${ui("Choisis le passage à l’écran avant l’export. Les fichiers sont créés sur ce PC.")}</p>
- <label>${lang('Format du MP4 · image entière','MP4 layout · full frame')}
- <select id="exportFormat">${[['native',lang('Cadrage original','Original frame')],['reel','9∶16 · Reels / Shorts · 1080 × 1920'],['portrait','4∶5 · 1080 × 1350'],['square','1∶1 · 1080 × 1080'],['wide','16∶9 · 1920 × 1080'],['compact',lang('Copie légère · 720 px max.','Small copy · up to 720 px')]].map(([k,v])=>opt(k,v,k==='native')).join('')}</select></label>
- ${btn('movie',`${ui("Vidéo MP4 ·")} `+(B?lang('comparaison','comparison'):ui('une vue'))+' · '+(single?ui('répétition'):ui('série')),'','primary')}
- <p>${ui("Vidéo silencieuse à la vitesse choisie, cadrage complet, sans notes ni métadonnées de localisation. Les personnes et le décor restent visibles.")}</p>
+ ${socialPanel(!!B,btn('movie',ui('Vidéo MP4 ·')+' '+(B?lang('comparaison','comparison'):ui('une vue'))+' · '+(single?ui('répétition'):ui('série')),'disabled','primary'))}
  <div class="choice">${btn('png',ui('Image avec tracés'))}${btn('csv',ui('Mesures CSV'))}${btn('md',ui('Fiche Markdown · A'))}</div>
  <p>${ui("La fiche inclut tes notes et observations. Vérifie le contenu avant de le partager.")}</p>${coachOptions()}</div>`);
+ const [start,end]=bounds();
+ exportSettings=bindSocialPanel(api,A.meta.id,{sha:A.info.sha,start,end,rate:+$('#speed').value,trail,pose,
+  single,views:screens().map(v=>({id:v.meta.id,rev:v.state.rev,index:v.index,offset:offset(v)}))},sec(A));
 }
 function download(blob,name){
  const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
@@ -1305,7 +1461,7 @@ function exportNow(action){
    verdict.evidence.filter(e=>!e.auto).forEach(e=>lines.push('- '+e.text+' · '+fmt(timeOf(A,e.frame),3)+' s'));lines.push('');
   }
  });
- for(const mark of A.state.marks)lines.push('- '+toolNames[mark.type]+' · '+markText(mark)+' · '+fmt(timeOf(A,mark.frame),3)+' s');
+ for(const mark of A.state.marks)lines.push('- '+toolNames[mark.type]+' · '+markText(mark,A.state)+' · '+fmt(timeOf(A,mark.frame),3)+' s');
  lines.push('','## Notes','');
  for(const n of ownNotes(A))lines.push('### '+ui(n.kind)+' · '+fmt(n.time,3)+' s','',...n.text.split('\n').map(l=>'> '+l.replaceAll('<','&lt;').replaceAll('[','&#91;')),'');
  lines.push(...attemptText(A));
@@ -1367,7 +1523,7 @@ async function linkDevice(p,data){
 async function handle(actName,d){
  const p=d.slot?pane(d.slot):chosen();
  if(actName==='close')return close();
- if(adding&&['draw','track','calibrate','circle','sync','metadata','removeRep','rescan','compare','third','export','library','book','pose','detect','swap','focus'].includes(actName))cancelAdding();
+ if(adding&&['draw','points','track','calibrate','circle','sync','metadata','removeRep','rescan','compare','third','export','library','book','pose','detect','swap','focus'].includes(actName))cancelAdding();
  if(actName==='cancel'){requestId++;$('#busy').hidden=true;message(ui('Retour au lecteur. Un traitement déjà lancé peut se terminer en arrière-plan.'));return}
  if(dirty)return;
  if(actName==='validation'||actName.startsWith('study-'))return studies.action(actName,d);
@@ -1376,7 +1532,7 @@ async function handle(actName,d){
  case 'device-import':
   if(!p||concealed(p.meta))return;
   if(tracker(p)==='repone')return studies.action('study-import',{direct:true});
-  return wizard(p,{openModal,esc,link:linkDevice,problem,download});
+  return wizard(p,{openModal,esc,link:linkDevice,problem,download,simulationOnly});
  case 'series':{
   if(!p||!p.state.segments.length)return message(lang('Ouvre une série et définis une répétition.','Open a set and mark a rep.'));
   if(adding)return message(lang('Termine le repère en cours.','Finish the current marker.'));
@@ -1464,6 +1620,11 @@ async function handle(actName,d){
  case 'manual':return help();
  case 'readme':case 'whatsnew':return guidance().page(actName==='whatsnew');
  case 'book':return openBook();
+ case 'openTrash':return openBook(true);
+ case 'clearNoteFilter':$('#bookSearch').value=bookFilter='';filterBook();$('#bookSearch').focus();return;
+ case 'noteEdit':return noteDialog(d,'edit');
+ case 'noteDelete':return noteDialog(d,'trash');
+ case 'noteRestore':return noteDialog(d,'restore');
  case 'library':return library(d.slot||'A');
  case 'refresh':await refresh(true);return library(d.slot);
  case 'filter':varFilter='';liftFilter=d.lift;return filterVideos(d.slot);
@@ -1511,8 +1672,9 @@ async function handle(actName,d){
  case 'coach':return exportCoach();
  case 'png':case 'md':case 'csv':return exportNow(actName);
  case 'movie':{
-  const result=await job('render/'+A.meta.id,{format:$('#exportFormat').value,sha:A.info.sha,start:bounds()[0],end:bounds()[1],rate:+$('#speed').value,trail,pose,
-   single,views:screens().map(v=>({id:v.meta.id,rev:v.state.rev,index:v.index,offset:offset(v)}))},ui('Création du MP4'));
+  const settings=exportSettings?.();
+  if(!settings)return;
+  const result=await job('render/'+settings.views[0].id,settings,ui('Création du MP4'));
   const a=document.createElement('a');a.href='/exports/'+result.file;a.download=result.file;a.click();
   return message(`${ui("MP4 prêt ·")} `+fmt(result.duration,1)+' s');
  }
@@ -1531,8 +1693,29 @@ async function handle(actName,d){
  case 'end':return jump(frameAt(A.info.pts,bounds()[1]));
  case 'jump':return jump(+d.f,p);
  case 'height':case 'velocity':chart=actName;break;
- case 'trail':if(!p.state.points.length)return trackModal();trail=!trail;break;
- case 'pose':if(!pose&&!p.pose)return detect();pose=!pose;if(pose)switchTab('markers');break;
+ case 'probePasses':{
+  if(!p||concealed(p.meta)||running.has(p.state)||!automaticLift(p.state))return;
+  const {lift,rev}=p.state;
+  const result=await job('probe/'+p.meta.id,{lift,sha:p.info.sha},lang('Nouvel essai de comptage','Rechecking count'));
+  if(!screens().includes(p)||rev!==p.state.rev||lift!==p.state.lift)return;
+  transientPasses.set(p,{rev,lift,segments:result.segments,index:0});
+  renderPanel();$('#probeRep')?.scrollIntoView({block:'nearest'});return;
+ }
+ case 'probeTime':{
+  const test=transientPasses.get(p);
+  if(!test||test.rev!==p.state.rev||!$('#probeRep'))return;
+  test.index=+$('#probeRep').value;
+  const row=test.segments[test.index];
+  if(row)jump(row[d.phase],p);
+  return;
+ }
+ case 'probeEnd':transientPasses.delete(p);renderPanel();return;
+ case 'cueJump':
+  pause();trail=true;atFrame(p,+d.f);drawAll();return;
+ case 'trail':if(!p.state.points.length&&!Object.keys(p.state.cuePoints||{}).length)return trackModal();trail=!trail;break;
+ case 'points':return pointEditor(p,{openModal,problem,place:(joint,frame)=>begin('joint',p.id,{joint,frame}),
+  update:(joint,frame,value)=>setPoint(p,joint,frame,value)});
+ case 'pose':if(!pose&&!p.pose&&!p.state.poseEdits)return detect();pose=!pose;if(pose)switchTab('markers');break;
  case 'detect':return detect();
  case 'full':if(document.fullscreenElement)await document.exitFullscreen();else await $('#lab').requestFullscreen();return;
  case 'focus':focus=d.slot;renderPanel();if(modal.open)drawModal();return;
@@ -1547,10 +1730,15 @@ async function handle(actName,d){
  case 'tool':return begin(d.type);
  case 'zoom':if(screens().some(v=>v.zoom>1)){screens().forEach(v=>zoomAt(v,1,0,0));break}return begin('zoom');
  case 'track':return trackModal();
+ case 'findBar':return frontGuide();
+ case 'takeEnd':return frontSelect(+d.i);
+ case 'frontTrack':return begin('track',focus,{radius:21,reset:true,hint:lang('Clique à la jonction de la barre et du disque.','Click where the bar meets the plate.')});
  case 'circle':return detectPlate();
- case 'candidate':circleIndex=+d.i;return previewCircle();
- case 'acceptCircle':return useCircle(true);
- case 'onlyCircle':return useCircle(false);
+ case 'aimPlate':return begin('aimPlate',focus,{hint:lang('Clique au centre du disque voulu.','Click the centre of the plate you want.')});
+ case 'candidate':return circleDialog.select(+d.i);
+ case 'scaleCircle':return circleDialog.use(true,true);
+ case 'acceptCircle':return circleDialog.use(true);
+ case 'onlyCircle':return circleDialog.use(false);
  case 'anchor':return begin('track',focus,{radius:+$('#radius').value,reset:d.reset==='1'});
  case 'calibrate':return calibration();
  case 'scale':{
@@ -1582,6 +1770,19 @@ async function handle(actName,d){
   r.assess??={};if(r.assess[d.key]?.value===d.value)delete r.assess[d.key];else r.assess[d.key]={value:d.value,frame:p.f};
  });
  case 'saveNote':return saveNote();
+ case 'estimateLoad':{
+  if(!p||concealed(p.meta))return;
+  if(adding||drawing)return message(lang('Termine le repère en cours.','Finish the current marker.'));
+  const key=p.meta.id,sha=p.info.sha,form=modal.open&&$('#load');
+  const existing=form?(form.value?form.value+' '+$('#unit').value:''):p.meta.weight?weight(p.meta):'';
+  return showLoadEstimate(p,{pause,existing,stage(total,unit){
+   if(chosen()!==p||p.meta.id!==key||p.info.sha!==sha||concealed(p.meta)||(form&&(!modal.open||$('#load')!==form)))
+    return message(lang('La série a changé. Rouvre la fiche.','The set changed. Reopen its details.'),true);
+   if(!form)changeMeta();
+   $('#load').value=String(total);$('#unit').value=unit;$('#load').focus();
+   message(lang('Charge proposée. Vérifie la fiche avant de l’enregistrer.','Suggested load. Check the set details before saving.'));
+  }});
+ }
  case 'metadata':if(d.slot)focus=d.slot;return changeMeta();
  case 'saveMeta':{
   const payload={rev:p.state.rev,lift:$('#lift').value,exercise:$('#exercise').value.trim()||($('#lift').value===p.state.lift?p.meta.exercise:$('#lift').value),variant:$('#variant').value.trim(),occasion:$('#occasion').value,date:$('#date').value||null,weight:+$('#load').value||null,unit:$('#unit').value,reps:+$('#qty').value||null,rpe:+$('#effort').value||null};
@@ -1685,6 +1886,7 @@ function welcome(){
  }
 
 function refreshLanguage(){
+ renderUpdateStatus();
  $('#saved').textContent=ui(savedKey);
  $('#toast').hidden=true;
  if($('#busy').hidden){$('#job').textContent='';$('#jobDetail').textContent=''}
@@ -1697,7 +1899,7 @@ function refreshLanguage(){
 iconsInit();
 installLanguagePicker(refreshLanguage);
 async function start(){
- setToolbar();await refresh();
+ setToolbar();await refresh();void checkVersion('startup');
  setInterval(()=>api('ping').catch(()=>saved('Session interrompue',true)),60000);
  if(!all.length)return welcome();
  let last;

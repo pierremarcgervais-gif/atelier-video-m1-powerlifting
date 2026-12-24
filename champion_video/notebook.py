@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape, unescape
 import json
+import hashlib
 import math
 import re
 import threading
@@ -69,6 +70,14 @@ def validate(state, info, meta):
         seen.add(attempt["frame"])
     for mark in state["marks"]:
         check(frame(mark["frame"]) and len(mark["pts"]) == MARKS[mark["type"]] and all(map(point, mark["pts"])))
+    edits = state.get("poseEdits", {})
+    check(isinstance(edits, dict) and len(edits) <= min(info["frames"],5000))
+    for number, row in edits.items():
+        check(isinstance(number,str) and re.fullmatch("0|[1-9][0-9]{0,8}",number) and frame(int(number)))
+        check(isinstance(row,dict) and len(row)<=14)
+        for joint, xy in row.items():
+            check(joint in {str(i) for i in range(14)} and (xy is None or
+                  (isinstance(xy,list) and len(xy)==2 and point(xy))))
     scale = state.get("scale")
     if scale:
         check(10 <= scale["mm"] <= 5000 and frame(scale["frame"]) and len(scale["pts"]) == 2
@@ -77,6 +86,12 @@ def validate(state, info, meta):
     pts = state.get("points", [])
     check(len(pts) in (0, info["frames"]))
     check(all(p is None or (len(p) == 3 and point(p) and 0 <= p[2] <= 1.001) for p in pts))
+    # Display-only cap matches cannot be used as measurement points.
+    cues=state.get("cuePoints",{})
+    check(isinstance(cues,dict) and len(cues)<=info["frames"])
+    for key,xy in cues.items():
+        check(isinstance(key,str) and re.fullmatch("0|[1-9][0-9]{0,8}",key)
+              and frame(int(key)) and isinstance(xy,list) and len(xy)==2 and point(xy))
     check(len(state["anchors"]) <= 32)
     for a in state["anchors"]:
         check(frame(a["frame"]) and point([a["x"], a["y"]]))
@@ -94,7 +109,8 @@ def load_state(meta, info, private=PRIVATE, cache=CACHE):
             proposal["segments"] = segment(proposal["points"], info, "bench")
         state = dict(rev=0, sha=info["sha"], lift=meta["lift"], scale=None,
                      marks=[], anchors=proposal.get("anchors", []), sensor=None,
-                     automatic=bool(proposal.get("algorithm")),
+                     automatic=bool(proposal.get("algorithm")), autoTarget=proposal.get("target","plate"),
+                     cuePoints=proposal.get("cuePoints",{}),
                      points=proposal.get("points", []), segments=proposal.get("segments", []))
     if state.get("sensor") and state["sensor"] not in [s["id"] for s in meta["sensors"]]:
         state["sensor"] = "none"
@@ -116,16 +132,81 @@ def save_state(state, meta, info, private=PRIVATE):
         return dict(rev=state["rev"])
 
 
-def notes(private=PRIVATE):
+def _entry(raw):
+    head, _, body = raw.partition("\n")
+    item = json.loads(head[8:-4])
+    item["text"] = unescape("\n".join(line[2:] for line in body.splitlines() if line.startswith("> ")))
+    item["version"] = hashlib.sha256(raw.encode("utf8")).hexdigest()
+    return item
+
+
+def notes(private=PRIVATE, trashed=False):
     results = []
-    for path in sorted((private/"carnet").glob("*/*.md"), reverse=True):
-        raw = path.read_text(encoding="utf-8")
-        if raw.startswith("<!-- m1 "):
-            head, _, body = raw.partition("\n")
-            item = json.loads(head[8:-4])
-            item["text"] = unescape("\n".join(line[2:] for line in body.splitlines() if line.startswith("> ")))
-            results.append(item)
+    folder = private/("corbeille" if trashed else "carnet")
+    with LOCK:
+        for path in sorted(folder.glob("*/*.md"), reverse=True):
+            raw = path.read_text(encoding="utf-8")
+            if raw.startswith("<!-- m1 "):
+                results.append(_entry(raw))
     return sorted(results, key=lambda n: n["created"], reverse=True)
+
+
+def _note_file(private, folder, sha, key):
+    check(re.fullmatch("[a-f0-9]{64}",sha) and re.fullmatch("[a-f0-9]{32}",key))
+    path = private/folder/sha/(key+".md")
+    check(path.resolve() == private.resolve()/folder/sha/(key+".md") and not path.is_symlink())
+    return path
+
+
+def _quoted(text):
+    return ["> "+escape(line,quote=False).replace("[","&#91;") for line in text.split("\n")]
+
+
+def _header(summary):
+    header = json.dumps(summary, ensure_ascii=False).replace("--",r"\u002d\u002d").replace("<",r"\u003c")
+    return f"<!-- m1 {header} -->"
+
+
+def change_note(private, data):
+    """Keep the recording context and reject stale or ambiguous note edits."""
+    action, key, sha = data["action"], data["id"], data["sha"]
+    check(action in ("edit","trash","restore"))
+    with LOCK:
+        active = _note_file(private,"carnet",sha,key)
+        trash = _note_file(private,"corbeille",sha,key)
+        source, other = (trash,active) if action=="restore" else (active,trash)
+        if not source.is_file() or other.exists():
+            raise Conflict("noteChanged")
+        raw = source.read_text("utf8")
+        check(raw.startswith("<!-- m1 "))
+        item = _entry(raw)
+        if item["version"] != data.get("version") or (item["id"],item["sha"])!=(key,sha):
+            raise Conflict("noteChanged")
+        if action=="edit":
+            text = data["text"].strip().replace("\r","")
+            check(0 < len(text) <= 4000 and data["kind"] in CATEGORIES)
+            lines = raw.splitlines()
+            indices = [i for i,line in enumerate(lines) if line.startswith("> ")]
+            if not indices or indices!=list(range(indices[0],indices[-1]+1)) or not lines[1].startswith("# "+item["kind"]+" · "):
+                raise Conflict("noteChanged")
+            lines[1] = "# "+data["kind"]+lines[1][len(item["kind"])+2:]
+            record = json.loads(lines[0][8:-4])
+            record.update(kind=data["kind"], modified=datetime.now().astimezone().isoformat(timespec="microseconds"))
+            lines[0] = _header(record)
+            lines[indices[0]:indices[-1]+1] = _quoted(text)
+            replace_text(source,"\n".join(lines)+"\n")
+        else:
+            other.parent.mkdir(parents=True,exist_ok=True)
+            source.rename(other)
+        try:
+            notebook_index(private)
+        except Exception:
+            if action=="edit":
+                replace_text(source,raw)
+            else:
+                other.rename(source)
+            raise
+        return dict(notes=notes(private),trash=notes(private,True))
 
 
 def notebook_index(private):
@@ -176,7 +257,7 @@ def angles_at(state, frame):
 
 
 def add_note(data, meta, info, private=PRIVATE, cache=CACHE, source_server=None):
-    # One immutable Markdown source per observation. Stable request IDs make retries idempotent.
+    # One Markdown file per observation. Stable request IDs make retries idempotent.
     note_id = data["id"]
     check(re.fullmatch(r"[0-9a-f]{32}", note_id))
     text = data["text"].strip().replace("\r", "")
@@ -205,16 +286,17 @@ def add_note(data, meta, info, private=PRIVATE, cache=CACHE, source_server=None)
                        rpe=meta.get("rpe"), angles=angles_at(state, frame),
                        avg=row.get("avg") if row else None,
                        number=selected["number"] if selected else None)
-        path = private / "carnet" / info["sha"] / (note_id+".md")
+        path = _note_file(private,"carnet",info["sha"],note_id)
+        if _note_file(private,"corbeille",info["sha"],note_id).exists():
+            raise Conflict("noteChanged")
         if path.exists():
             old = next(n for n in notes(private) if n["id"] == note_id and n["sha"] == info["sha"])
             if (old["text"], old["frame"], old["kind"], old["rep"]) != (text, frame, data["kind"], rep):
                 raise Conflict("Cet identifiant existe déjà.")
             notebook_index(private)
             return old
-        header = json.dumps(summary, ensure_ascii=False).replace("--", r"\u002d\u002d").replace("<",r"\u003c")
         label = f"R{rep}" if rep else "Série"
-        lines = [f"<!-- m1 {header} -->", f"# {data['kind']} · {meta['date'] or 'Date à vérifier'} · {label}", "",
+        lines = [_header(summary), f"# {data['kind']} · {meta['date'] or 'Date à vérifier'} · {label}", "",
                  f"- Vidéo `{meta['projectPath'].replace(chr(96), '')}`",
                  f"- Image {frame+1} à {seconds:.3f} s · {meta['week'] or 'Dépôt non classé'}",
                  f"- Empreinte SHA-256 `{info['sha']}` · révision {state['rev']}",
@@ -223,7 +305,7 @@ def add_note(data, meta, info, private=PRIVATE, cache=CACHE, source_server=None)
             lines += [f"RPE {summary['rpe']}", ""]
         if summary["angles"]:
             lines += ["Angles tracés sur cette image · "+" · ".join(f"{deg:g}°" for deg in summary["angles"]), ""]
-        lines.extend("> "+escape(line, quote=False).replace("[", "&#91;") for line in text.split("\n"))
+        lines.extend(_quoted(text))
         if rep:
             seg = state["segments"][rep-1]
             lines += ["", "## Repères de lecture", "",
@@ -237,4 +319,4 @@ def add_note(data, meta, info, private=PRIVATE, cache=CACHE, source_server=None)
                               f"moyenne concentrique {row['avg']:.2f} m/s"]
         replace_text(path, "\n".join(lines)+"\n")
         notebook_index(private)
-        return dict(summary, text=text)
+        return _entry(path.read_text("utf8"))

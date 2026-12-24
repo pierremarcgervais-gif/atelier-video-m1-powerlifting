@@ -1,6 +1,34 @@
-# Atelier vidéo M1 · 21.0.0
+# Atelier vidéo M1 · 1.0.0
 
-Un outil gratuit pour analyser localement des séries de squat, de bench press et de deadlift sur PC Windows x64. Aucun compte requis. Les mesures et les notes restent dans ton installation personnelle.
+**1.0.0 · Première version de production.** La numérotation repart à 1 après la série de développement V21. Cette version réunit les améliorations des éditions intermédiaires. Garde ton installation actuelle. Avant de lancer le nouvel installateur, sauvegarde tes fiches dans **Validation** et mets tes originaux et tes exports à part.
+
+## 1.0.0 · Bench
+
+Sur une série longue de bench, un retour vers le haut peut passer inaperçu quand le mouvement devient moins net. L’atelier compare les positions basses et hautes à celles des autres répétitions de la même vidéo. Il recherche les passages courts et les montées oubliées entre deux répétitions. Une pause seule ne suffit pas à créer une répétition.
+
+Dans **Mesures**, choisis **Retester le comptage sans enregistrer**. Revois les passages proposés, puis vérifie le décrochage et le retour aux supports. Le cercle ambré près du manchon reste un repère visuel. Il ne suffit pas pour calculer une vitesse.
+
+Dans **Mesures → Bench · Montées retenues**, passe au premier passage, à chaque cinquième passage et au dernier. Les boutons avec un point d’interrogation signalent un passage court ou partiel. Si la barre redescend avant une nouvelle poussée, compare **Reprise possible** et **Retour en haut** quand ces repères apparaissent. La reprise reste séparée du temps mesuré.
+
+## Depuis la V21
+
+**Pourquoi 1.0.0 après 21.0.0 ?** Le numéro repart à 1 pour la première édition de production. Cette édition réunit les améliorations de la V21 et les [nouveautés des versions intermédiaires](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/blob/v1.0.0/docs/NOTES-DE-VERSION.md). Télécharge-la depuis cette page. La V21 publique ne signale pas cette transition.
+
+**Dois-je désinstaller l’ancienne version ?** Garde ton installation. Dans **Validation**, crée une sauvegarde de tes fiches. Conserve une copie de tes originaux et exports à part. Attends la fin de l’enregistrement, ferme l’atelier et sa fenêtre de commande, puis lance le nouvel installateur depuis le ZIP extrait. Depuis le même compte Windows, choisis **Mettre à jour**. L’installation réutilise `%LOCALAPPDATA%\AtelierVideoM1`.
+
+**Comment vérifier la mise à jour ?** Relance ton raccourci habituel et vérifie **1.0.0** dans **Menu → À propos**. Ouvre une fiche connue et vérifie tes notes et les données de ton capteur. Si une autre version apparaît, ferme l’ancienne fenêtre de commande avant de rouvrir l’atelier. Garde tes sauvegardes.
+
+**Comment suivre les prochaines versions ?** **Menu → À propos** propose un lien vers GitHub et une vérification facultative. Celle-ci est désactivée par défaut. Si tu l’actives au démarrage, l’atelier consulte GitHub au plus une fois par 24 h. GitHub reçoit ton adresse IP. Tes données d’entraînement restent sur ton PC. Tu choisis quand télécharger et installer chaque mise à jour.
+
+## Revoir une longue série de bench
+
+Filme de profil avec une caméra stable. Laisse une marge autour du disque et du manchon, surtout quand tu décroches puis raccroches la barre.
+
+Dans **Mesures → Bench · Montées retenues**, passe au premier passage, à chaque cinquième passage et au dernier. Les boutons avec un point d’interrogation signalent un passage court ou partiel. Si la barre redescend avant une nouvelle poussée, compare **Reprise possible** et **Retour en haut** quand ces repères apparaissent. La reprise reste séparée du temps mesuré.
+
+- Dans **Mesures**, vérifie que la première et la dernière montée correspondent à des répétitions. Revois les passages courts et les pauses.
+- Sur une fiche existante, utilise **Retester le comptage sans enregistrer**. Choisis un passage, puis **Voir le départ** ou **Voir le sommet**. Fermer le test laisse tes repères et tes notes intacts.
+- Sur une barre vide, le cercle ambré signale un manchon probable. Au deadlift, le bord du disque peut encore indiquer une montée si le centre sort du cadre. Ces repères servent à naviguer. Pour mesurer une vitesse vidéo, vérifie le tracé du centre sur toute la course et étalonne une distance connue dans le même plan.
 
 ## Studio de série
 
@@ -12,7 +40,7 @@ Ouvre la simulation depuis la bibliothèque. Dans **Studio → Trajectoires**, c
 - **Loupe** montre trois images de ta vidéo autour du repère. **Suivi** indique les ruptures qui empêchent la comparaison.
 - **Partager** crée une carte PNG carrée, verticale ou portrait. Seuls les tracés, le mouvement, les durées et les numéros des répétitions sont dessinés. Les autres outils d’export peuvent contenir des images et des renseignements personnels.
 
-## Revoir un essai en 21.0
+## Revoir un essai de compétition
 
 1. Dans **Menu → Essayer les feux IPF**, change de mouvement, puis simule une perte du suivi. Cette démonstration n’ouvre aucun fichier personnel.
 2. Choisis une vidéo, sa variante, son contexte et sa charge. Vérifie la répétition et le tracé. L’onglet **IPF** repère les risques possibles. Clique sur un motif, revois le passage à 0,25× et prépare une note.
@@ -51,7 +79,7 @@ Choisis **English** ou **Français**. La visite guidée présente huit étapes. 
 - **Décrire la série** indique la date, la charge, le nombre de répétitions, ta perception de l’effort (RPE), la variante et le contexte. Le nom pour RepOne reste indépendant de la variante. Garde une bibliothèque par athlète.
 - **Performance** réunit le profil charge-vitesse, la tendance du maximum estimé et les records et cibles. Essaie le calculateur RPE même sans historique. La plage teste des coefficients de 2 à 4 % par répétition et point de réserve. Vérifie les limites dans « Comprendre les estimations ». Il s’agit de scénarios, sans modification du programme.
 - **IPF** est expérimental. Confirme les signaux à l’oreille puis vérifie les alertes. Les cartes indiquent des motifs possibles. Clique sur un horodatage pour retourner à l’image. La qualité et l’angle limitent tes observations. Laisse les points non visibles en suspens.
-- **Exporter** propose aussi 9∶16, 4∶5, 1∶1, 16∶9 et une copie légère. Le MP4 est silencieux et garde l’image entière, avec les tracés choisis. Les visages restent visibles.
+- **Exporter** propose aussi 9∶16, 4∶5, 1∶1, 16∶9 et une copie légère. Le MP4 est silencieux. Vérifie le cadrage et les tracés dans l’aperçu avant de l’exporter. Les visages restent visibles.
 - **Performance → Stockage** libère les copies de lecture sélectionnées. Les vidéos ouvertes et les essais masqués sont exclus. L’atelier conserve une fiche de mesures, les notes et les originaux. Une réouverture recrée la copie de lecture. Garde tes vidéos et ta sauvegarde privée à part.
 
 ## Pourquoi la dernière répétition paraît-elle plus lente ?
@@ -67,13 +95,13 @@ Le calcul utilise les instants de présentation vidéo entre la poussée et la f
 
 ## Gratuité et licence
 
-Toutes les versions officielles resteront gratuites, installateur et sources compris. Tu peux consulter le texte de la licence et l’engagement de gratuité dans l’aide de l’atelier, même hors ligne. Les calculs de vélocité restent ceux de la version 2.0.0.
+Toutes les versions officielles resteront gratuites, installateur et sources compris. Tu peux consulter le texte de la licence et l’engagement de gratuité dans l’aide de l’atelier, même hors ligne. Les mentions « 2.0 » dans les calculs de vélocité désignent le modèle de mesure historique.
 
 Copyright © 2026 pierremarcgervais-gif. Le code original est sous GNU GPL version 3 uniquement (`GPL-3.0-only`), sans garantie dans les limites prévues par la loi. Tu peux le modifier et le redistribuer conformément à la GPL. Lis `LICENSE.txt` dans le dossier installé ou `LICENSE` à la racine des sources, ainsi que `ENGAGEMENT.md` et `TIERS.md`.
 
 [Versions officielles et sources](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases) · [Signaler un problème avec la simulation](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/issues)
 
-## Nouveautés 2.0
+## Modèle de vitesse 2.0
 
 Le suivi des prochaines séances réunit la prévision vidéo, le choix RepOne, la comparaison des versions et la récupération des données locales. Le calcul du sumo et des pics rapides au squat est révisé. Les mesures brutes restent disponibles.
 
@@ -118,7 +146,7 @@ Place ton téléphone de profil, à niveau et assez loin pour cadrer le geste en
 
 Espace pour lire ou arrêter, flèches gauche et droite pour avancer image par image, Maj + flèche pour dix images, B pour la boucle et N pour noter. Double-clique pour agrandir une zone. Clique sur une courbe pour rejoindre un instant. Les commandes agissent sur A et sur B selon le décalage choisi.
 
-L’export MP4 utilise le passage et la vitesse choisis, les tracés actifs et les images entières. La sortie est silencieuse à 30 images par seconde. Les tracés manuels sur une seule image sont plus faciles à partager en PNG. La fiche Markdown inclut tes notes. Vérifie les personnes, l’arrière-plan et le texte avant tout partage.
+L’export MP4 reprend le passage, la vitesse de lecture et le cadrage de l’aperçu. Vérifie les options d’affichage des tracés avant la création du fichier. La sortie est silencieuse à 30 images par seconde. Les tracés manuels sur une seule image sont plus faciles à partager en PNG. La fiche Markdown inclut tes notes. Vérifie les personnes, l’arrière-plan et le texte avant tout partage.
 
 ### Revenir sur une observation et préparer deux extraits
 
@@ -160,14 +188,14 @@ Garde de la place pour les copies et sauvegarde tes vidéos, analyses et exports
 
 La première installation télécharge les paquets publiés par Python, PyPI, Google et npm. Les versions et empreintes sont dans `packages.tsv`. Les calculs de posture utilisent le moteur web [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) et son modèle Full. La lecture emploie [FFmpeg](https://ffmpeg.org/), imageio-ffmpeg et PyAV. Le suivi emploie OpenCV et NumPy. Les composants tiers conservent leurs licences respectives.
 
-Pour reconstruire depuis l’archive de sources sous Windows x64, utilise Python 3.12 et le compilateur C# de .NET Framework 4.x. Les commandes de test utilisent aussi Node.js 24. Depuis la racine des sources, exécute les commandes suivantes.
+Pour reconstruire depuis l’archive de sources sous Windows x64, utilise Python 3.12 et le compilateur C# de .NET Framework 4.x. Les commandes de test utilisent aussi Node.js 24. Depuis la racine des sources, exécute les commandes suivantes. Ferme le serveur local avant de passer à la commande de construction.
 
 ```powershell
 python -m champion_video.install
 python -m unittest discover -s tests -p "test_atelier*.py"
-node --test tests/video_metrics.mjs tests/video_studio.mjs tests/video_review.mjs tests/video_devices.mjs
+node --test tests/video_annotations.mjs tests/video_bench.mjs tests/video_devices.mjs tests/video_load.mjs tests/video_metrics.mjs tests/video_review.mjs tests/video_studio.mjs
 python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/21.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/1.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

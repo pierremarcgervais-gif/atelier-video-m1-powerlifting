@@ -14,15 +14,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Atelier vidéo M1")]
 [assembly: AssemblyProduct("Atelier vidéo M1")]
-[assembly: AssemblyFileVersion("21.0.0.0")]
-[assembly: AssemblyVersion("21.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyCopyright("© 2026 pierremarcgervais-gif • GPL-3.0-only")]
 
 class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="21.0.0";
+    const string Version="1.0.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();
@@ -112,7 +112,8 @@ class Setup : Form
 
     Setup()
     {
-        Text=Product+" · Installation "+Version;
+        bool update=File.Exists(Path.Combine(HomePath,Runner));
+        Text=Product+(update ? " · Mise à jour " : " · Installation ")+Version;
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedDialog;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -122,19 +123,25 @@ class Setup : Form
         BackColor=Color.FromArgb(21,25,29);
         ForeColor=Color.WhiteSmoke;
         title.Font=new Font("Segoe UI",21,FontStyle.Bold);
-        title.Text=Product;
+        title.Text=Product+" · "+Version;
         title.SetBounds(26,20,520,54);
         text.Text="Analyse tes vidéos et suis ta progression sur ce PC.\n\nInstallation personnelle dans "+HomePath+".\nUne connexion est nécessaire pour télécharger environ 150 Mo.";
         text.SetBounds(30,82,515,115);
         status.SetBounds(30,200,520,50);
-        status.Text="Ferme l’atelier avant une réinstallation.";
+        if(update){
+            text.Text="La première édition de production prend la suite de la V21.\nTa bibliothèque reste sur ce PC, dans le même dossier.\n\n"+HomePath;
+            status.Text="Sauvegarde tes fiches dans Validation, garde tes vidéos à part, puis ferme l’atelier et sa fenêtre de commande.";
+        }else{
+            status.Text="Première édition de production · Français et anglais";
+        }
         progress.SetBounds(30,248,520,8);
         shortcut.Text="Créer un raccourci sur le Bureau";
         shortcut.SetBounds(30,278,315,48);
-        shortcut.Checked=true;
+        shortcut.Checked=!update || File.Exists(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Product+".lnk"));
         go.FlatStyle=FlatStyle.Flat;
         go.FlatAppearance.BorderSize=0;
-        go.Text="Installer";
+        go.Text=update ? "Mettre à jour" : "Installer";
         go.Font=new Font("Segoe UI",11,FontStyle.Bold);
         go.SetBounds(394,278,156,48);
         go.BackColor=Color.FromArgb(196,247,101);
@@ -158,6 +165,7 @@ class Setup : Form
                 installed=true;
                 go.Text="Ouvrir";
                 text.Text="Ton atelier est prêt. Ajoute une vidéo depuis la bibliothèque pour commencer.\n\nPour le rouvrir, utilise le raccourci ou le fichier "+Runner+" dans "+HomePath+".";
+                if(update)text.Text="Mise à jour terminée. Dans Menu → À propos, vérifie la version "+Version+". Rouvre ensuite une série de ta bibliothèque.\n\n"+HomePath;
                 if(shortcut.Checked){
                     dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                     dynamic link=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Product+".lnk"));

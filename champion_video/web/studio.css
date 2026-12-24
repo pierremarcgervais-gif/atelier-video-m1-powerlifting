@@ -272,6 +272,8 @@ dialog:has(.setReview){width:min(970px,96vw);max-width:96vw}
 .panBar button:hover{background:#2b343b;border-color:#adc869}
 .panBar output{font:600 12px var(--mono);color:var(--a);padding:0 6px}
 .drawing .panBar{display:none}
+.drawing .screenHead,.drawing .screenFoot{visibility:hidden}
+#prompt{pointer-events:none}
 @media(max-width:1050px){.triple .panBar{right:3px;top:42px;gap:0}.triple .panBar button{padding:3px;min-width:25px}}
 
 /* Velocity tracker setup and per-rep import */
@@ -309,3 +311,53 @@ dialog:has(.setReview){width:min(970px,96vw);max-width:96vw}
 #vbtLink{width:100%;justify-content:center}
 #vbtMapArea:empty,#vbtPreview:empty{display:none}
 @media(max-width:620px){.deviceChoices,.vbtMap{grid-template-columns:repeat(2,minmax(0,1fr))}.deviceChoices label{padding:10px 6px;gap:5px}}
+
+.rimViews{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
+.rim canvas{width:100%;height:clamp(160px,31vh,360px);border-radius:8px;object-fit:contain;background:#090b0d;touch-action:none;cursor:grab}
+.rim canvas:active{cursor:grabbing}
+.rimList{display:flex;flex-wrap:wrap;gap:6px}
+.rimList button{flex:1 1 auto;justify-content:center}
+.rimControls output{font:600 14px var(--mono);min-width:110px;text-align:center;color:var(--a)}
+.rim p{margin:0}
+#rimAlert:empty{display:none}
+
+.zoomHelp{font-size:11px;color:var(--a);padding:2px 4px 2px 6px;white-space:nowrap}
+#lab:not(:has(.pannable)) .zoomHelp{display:none}
+@media (max-width:1150px){#overlays:has(.zoomHelp){flex-wrap:wrap}.tools:has(+ #screens .pannable){gap:2px}}
+
+.noteTools{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.noteTools button{font-size:12px;padding:4px 9px}
+.noteTools [data-act=noteDelete],.trashNote{color:#ffb1a2}
+.trashNote{border-color:#a45650;background:#4c2526}
+#editText{min-height:130px;margin-top:5px}
+
+.poseQuality{color:var(--b);font-weight:650}
+#poseInfo td small{display:block;color:#b6c6d3;white-space:nowrap;font-size:11px}
+#poseInfo td{font-variant-numeric:tabular-nums}
+.pointEdit{margin:8px 6px 6px 0;color:var(--b)}
+
+.vbt .vbtGuide{border-inline-start:2px solid var(--a);padding:2px 10px;color:var(--ink)}
+.vbt details summary{font-size:13px;color:#b6d6f0;cursor:pointer}
+.vbt .deviceHelp{font-weight:600;color:var(--ink)}
+.vbtMap select,#vbtSet{width:100%}
+.vbt .vbtRead{margin-top:10px}
+.deviceHelp .line{flex-wrap:wrap;margin-top:9px}
+#frontPreview{display:block;max-width:100%;max-height:42vh;margin:auto;border-radius:8px}
+.frontChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.frontChoices button{background:#a1fac5;color:#071519}
+.frontChoices button+button{background:#85e1ff}
+
+.releasePanel{border:1px solid #384b58;border-radius:12px;background:#132028;padding:13px 15px}
+.releasePanel p,.about .releasePanel p{font-size:12px;line-height:1.55;margin:9px 0 0}
+.releasePanel #updateStatus{font-size:13px;min-height:18px}
+.about .releasePanel .line{margin:9px 0;gap:14px;flex-wrap:wrap}
+.about h3{margin:20px 0 9px}
+.about .releasePanel .vbtCheck{display:flex;align-items:center;gap:9px;flex:0 1 auto;margin:0;cursor:pointer}
+#automaticCheck{flex:0 0 17px;width:17px;height:17px;margin:0;accent-color:var(--a)}
+.about .releasePanel .line{justify-content:space-between}
+.about .releasePanel #checkVersion{flex:0 1 auto}
+.feedbackLink{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:14px 0 2px}
+.about .feedbackLink a,.about .releasePanel a{color:var(--a);font-weight:600}
+#menuBtn.hasUpdate::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--a)}
+#releaseNotice{color:var(--a);background:#243428;border:1px solid #536747;font-size:12px}
+@media(max-width:1250px){#releaseNotice{display:none}}
