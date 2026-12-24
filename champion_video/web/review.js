@@ -413,5 +413,6 @@ function drawCard(canvas,data,form){
  });
  rule(64,bottom+237,1016,bottom+237,'#33414b');
  text(l('Départs alignés   /   Hauteur normalisée','Starts aligned   /   Normalized height'),64,bottom+282,'500 26px',muted);
- text('M1   •   20',1016,bottom+282,'700 26px',green,'right');
+ const version=document.querySelector('.release')?.textContent.match(/^\d+/)?.[0];
+ text(version?'M1   •   '+version:'M1',1016,bottom+282,'700 26px',green,'right');
 }
