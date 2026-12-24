@@ -1,88 +1,53 @@
-# Atelier vidéo M1 · 3.0
+# Atelier vidéo M1 · 20.0
 
-**Squat · Bench press · Deadlift** &nbsp; | &nbsp; Windows x64 &nbsp; | &nbsp; Gratuit &nbsp; | &nbsp; [English quick start](ENGLISH.md)
+**Revois tes séries de squat, bench et deadlift sur ton PC.** Compare deux répétitions au même instant, retrouve où ta barre ralentit et partage le tracé sans publier ta vidéo.
 
-Où ta barre ralentit-elle ? Ta dernière répétition ressemble-t-elle à tes meilleures séries ? Filme avec ton téléphone et revois le mouvement sur ton PC. **Atelier vidéo M1** relie le ralenti, tes notes et tes courbes de force. Fonctionne en français et en anglais, avec ou sans RepOne.
+**[Télécharger le ZIP complet pour Windows x64](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v20.0.0/Cadeau-de-Noel-Atelier-Video-M1-20.0.0.zip)**　·　[Version 20.0.0 et empreintes](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v20.0.0)　·　[English guide](ENGLISH.md)
 
-## [🎁 Télécharger le cadeau pour Windows x64 · ZIP complet](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v3.0.0/Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip)
+Gratuit · Français et anglais · Sans compte · Analyse locale · GPL-3.0-only
 
-Ce lien télécharge le fichier complet. Aucun compte GitHub ni outil de programmation n’est nécessaire. Sur Windows, choisis **Extraire tout**, ouvre **BIENVENUE.html** et suis les trois étapes. L’installateur n’est pas signé. Garde tes protections actives.
+![Deux montées fictives. À 0,620 seconde, la première a atteint 68 % de sa hauteur et la seconde 40 %.](docs/Studio.png)
 
-Tu peux aussi passer par [Releases → v3.0.0](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/tag/v3.0.0). Sous **Assets**, choisis **`Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip`**. Les liens *Source code* sont destinés aux développeurs.
+## Essayer en deux minutes
 
-## Ce qui change en 3.0
+1. Télécharge le **ZIP complet** ci-dessus. Dans Windows, choisis **Extraire tout**. Ouvre **BIENVENUE.html** puis lance **Atelier-Video-M1-20.0.0-Windows-x64.exe** depuis le dossier extrait. Le premier démarrage requiert Internet pour télécharger et vérifier les composants, environ 150 Mo. Utilise Chrome ou Edge.
+2. L’installateur 20.0.0 est **non signé sous Windows**. Si Windows affiche un avertissement, garde les protections actives et [vérifie le fichier et son origine](docs/SIGNATURE.md). Les archives « Source code » de GitHub sont destinées aux développeurs.
+3. Dans la bibliothèque, choisis **Essayer la simulation**. Ouvre **Studio → Trajectoires**. Déplace le curseur à 0,620 s. Les deux disques suivent le même chemin, mais l’un monte plus vite. Clique sur son pourcentage pour retrouver l’image.
+4. Ouvre **Rythme**. Chaque bloc correspond à un quart de la hauteur. Un bloc plus large signifie que tu y as passé plus de temps. Choisis ensuite **Loupe** pour examiner trois images autour du point bas.
 
-[![Profil de force d’un athlète fictif, courbe de progression et estimation de charge par vitesse](docs/Performance.png)](docs/Performance.png)
+Tu mets à jour une ancienne version ? Avant l’installation, fais une sauvegarde dans **Validation**, garde tes vidéos séparément et ferme l’atelier. Relance le raccourci après la mise à jour.
 
-*Pour explorer ce profil fictif, ouvre **Performance → Voir un exemple**. Tes données restent à part.*
+## Après ta séance
 
-- **Estime une charge.** Indique un nombre de répétitions et un RPE cible. Quand ta bibliothèque le permet, essaie aussi une vitesse cible sur le profil de ta variante.
-- **Compare ton ressenti.** Note ton RPE d’abord. L’atelier utilise tes séances antérieures pour estimer le RPE de la série à partir de la vitesse de la dernière répétition. Un tiret signifie que les données ne permettent pas une estimation.
-- **Prépare une compétition.** Saisis tes records validés et tes cibles. Dans IPF, place les commandes entendues et vérifie les alertes image par image. La couleur du feu résume ta revue et la carte indique un motif possible. Un seul angle, parfois incomplet, rend cette fonction expérimentale. Aucun verdict officiel.
-- **Retrouve une variante.** Filtre par mouvement, variante et contexte d’entraînement ou de compétition. Distingue le sumo du conventionnel ou un Spoto press d’un bench de compétition.
-- **Partage le bon extrait.** Exporte un MP4 silencieux en 9∶16, 4∶5, 1∶1 ou 16∶9. L’image entière reste visible. Les visages et le décor aussi.
+| Ce que tu cherches | Où regarder |
+|---|---|
+| Ta série de compétition ou une variante précise | **Bibliothèque** regroupe tes vidéos par mouvement, variante et contexte. |
+| Une répétition oubliée | Vérifie les repères sur la vidéo complète. Ajoute un passage oublié ou signale une tentative interrompue séparément. |
+| La perte de vitesse au fil de la série | Dans **Mesures**, vérifie l’échelle et sélectionne ta série RepOne si nécessaire. **Studio → Vitesses** sépare les moyennes vidéo et capteur. |
+| Une différence technique | Compare jusqu’à trois vues, trace tes angles et ajoute une note à l’image. **Studio → Suivi** indique les interruptions du tracé. |
+| Une tendance sur plusieurs séances | **Performance** affiche les profils de force, les objectifs et des estimations liées à tes données de vitesse et de RPE. |
+| Un graphique à partager | **Studio → Partager** prépare un PNG carré, portrait ou vertical. Aucun envoi automatique. |
 
-[Visite guidée](docs/Visite.png) · [Méthodes, limites et références](docs/METHODES.md) · [Nouveautés](docs/NOTES-DE-VERSION.md)
+![Carte de partage créée avec la simulation, sans vidéo ni note](docs/Carte.png)
 
-## Où la cinquième répétition ralentit-elle ?
+## Relecture IPF expérimentale
 
-Dans **Passages**, sélectionne ta première et ta dernière répétition. Déplace le curseur à 50 % et regarde les deux images au milieu de la montée. Le tableau indique le temps gagné ou perdu à chaque quart de la course. Choisis une case pour revoir les deux images correspondantes.
+Ouvre **IPF** pour lancer la recherche des articulations visibles. Chaque alerte précise son motif, la carte possible et l’image à revoir. Écoute les sons proposés avant de placer une commande. Tu peux aligner une deuxième prise de vue de la même tentative.
 
-[![Passages montre deux répétitions simulées à mi-hauteur et les écarts dans quatre zones.](docs/Passages.png)](docs/Passages.png)
+**Rouge** indique une infraction possible. **Ambre** invite à vérifier un passage. **Gris** signale une incertitude. Le blanc exige une revue manuelle complète. Un seul angle ne montre pas toujours les articulations ni les deux côtés de la barre. Une absence d’alerte ne valide jamais un essai. L’application est indépendante de l’IPF.
 
-*Dans cette simulation, la deuxième montée prend environ 0,42 s de plus. Avec **Part du temps**, on voit que les quatre quarts gardent à peu près les mêmes proportions. La deuxième répétition est plus lente sur l’ensemble de la montée.*
+<details><summary>Voir l’exemple fictif des feux</summary>
 
-**Noter cette image** prépare une observation modifiable dans ton carnet. **Fiche PNG** enregistre les temps et l’exercice sur une image sans vidéo, nom, charge, date ou notes. Tu décides si tu veux la transmettre.
+![Exemple fictif d’une redescente pendant un squat](docs/Feux.png)
 
-[Voir le lecteur et les trajectoires](docs/Apercu.png) · [Regarder le ralenti simulé](docs/Simulation.mp4)
+Dans **Menu → Essayer les feux IPF**, passe du squat au bench sur le même tracé puis choisis **Suivi perdu**.
 
-## Gratuité et licence
+</details>
 
-**Toutes les versions officielles resteront gratuites**, avec leur installateur et leur code source. Pas de frais d’accès ni d’abonnement obligatoire. Tu peux aussi l’utiliser pour tes athlètes si tu es entraîneur.
+## Confidentialité, documentation et entraide
 
-Le logiciel est distribué sous [GNU GPL version 3 uniquement](LICENSE) (`GPL-3.0-only`), sans garantie dans les limites prévues par la loi. Tu peux l’étudier, le modifier et le redistribuer sous les conditions de la GPL. Cet engagement concerne la distribution officielle et ne limite pas les droits des tiers.
+Les vidéos et données personnelles restent sur ton ordinateur. Les autres exports, notamment les extraits du lecteur et les rapports, peuvent contenir des images ou des notes. Vérifie-les avant de les transmettre. Pour signaler un problème, [utilise un exemple fictif](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/issues/new/choose).
 
-[Lire l’engagement de gratuité](ENGAGEMENT.md) · [Composants tiers](TIERS.md) · [Sources de cette version](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v3.0.0/Atelier-Video-M1-3.0.0-Sources.zip)
+[Guide d’utilisation et compilation](champion_video/windows/README.md) · [Méthodes et limites](docs/METHODES.md) · [Nouveautés](docs/NOTES-DE-VERSION.md) · [Vérifier le téléchargement](docs/SIGNATURE.md) · [Licence](LICENSE) · [Engagement de gratuité](ENGAGEMENT.md) · [Crédits](TIERS.md)
 
-## Ta première comparaison
-
-1. **Extrais le ZIP** avec « Extraire tout » et ouvre **BIENVENUE.html**. Vérifie l’origine du téléchargement et son [empreinte SHA‑256](#vérifier-le-téléchargement). L’installateur Windows est non signé. Garde tes protections actives.
-2. **Installe et ouvre l’atelier**. Prévois une connexion et environ 150 Mo de téléchargement à l’installation. Utilise Edge ou Chrome et garde la console locale ouverte. Ensuite, tu peux travailler hors ligne, sans compte.
-3. **Parcours la visite** ou passe-la. Tu peux la reprendre dans **Menu → Visite guidée**. Choisis **Essayer la simulation**. Attends la détection des deux montées. Ouvre **Passages**. Choisis **R1** comme référence et **R2** comme répétition comparée. Essaie ensuite **Comparer** pour aligner deux vidéos différentes. Avec les flèches, avance image par image. Appuie sur **N** pour noter un détail.
-
-## Ce que tu peux observer
-
-| Pendant ta revue | Dans l’atelier |
-| --- | --- |
-| Un ralentissement local | Compare les quarts dans **Passages**. Le symbole ≈ invite à revoir le suivi, l’amplitude ou la cadence des images. |
-| Une répétition manquante | Relis la vidéo entière, ajuste les limites et ajoute la montée avec **+ Rép.** |
-| Une trajectoire qui change | Suis le disque, vérifie le point suivi et compare jusqu’à trois vues synchronisées. |
-| Une pause au bench, la profondeur du squat ou la fin du deadlift | Ralentis, place des repères, regarde les angles et remplis la grille IPF. L’appréciation reste la tienne. |
-| Une perte de vitesse | Vérifie le diamètre du disque et l’échelle. Compare les vitesses moyennes et les pics. La perspective, le suivi et les limites de la montée influencent les estimations. |
-| L’écart avec ton RepOne | Dans **Validation**, fige ta mesure vidéo puis choisis la série de ton CSV. Distingue les mesures vidéo des estimations qui utilisent d’autres répétitions. |
-
-Le suivi automatique peut perdre le disque. Reprends le point manuellement si le tracé suit autre chose. Cet outil indépendant ne rend aucune décision arbitrale.
-
-[Guide complet et reconstruction](champion_video/windows/README.md) · [Nouveautés de la version 3.0.0](docs/NOTES-DE-VERSION.md) · [Extrait simulé](docs/Simulation.mp4)
-
-## Vérifier le téléchargement
-
-Dans PowerShell, depuis le dossier qui contient le ZIP, exécute cette commande.
-
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip'
-```
-
-Compare les 64 caractères au [fichier SHA‑256 du cadeau](https://github.com/pierremarcgervais-gif/atelier-video-m1-powerlifting/releases/download/v3.0.0/Cadeau-de-Noel-Atelier-Video-M1-3.0.0.zip.sha256) ou à l’empreinte indiquée dans la fiche de version.
-
-Si l’empreinte diffère ou si tu as un doute sur la provenance, arrête l’installation. L’empreinte permet de comparer les fichiers. Elle ne certifie pas l’identité de l’auteur.
-
-## Tes vidéos et tes commentaires
-
-À la première installation, la bibliothèque est vide. Les vidéos importées sont copiées sur ton PC. Dans **Performance → Stockage**, tu peux retirer les copies de lecture temporaires en conservant les mesures. Rouvrir la vidéo les recrée. La fonction ne supprime aucun original. La copie légère d’**Exporter** est destinée à la consultation. Avant une mise à jour, crée une sauvegarde dans **Validation**, conserve tes vidéos et tes exports séparément, ferme le lecteur et la console, puis installe la nouvelle version au même emplacement.
-
-Pour signaler un problème, essaie de le reproduire avec la simulation. Dans **Issues**, indique ta version de Windows, ton navigateur, les étapes et le résultat attendu. Garde tes vidéos, tes exports RepOne, tes notes, tes sauvegardes et les chemins de fichiers privés.
-
-Les composants tiers sont recensés dans [packages.tsv](champion_video/windows/packages.tsv). Chacun conserve sa propre licence.
-
-Copyright © 2026 pierremarcgervais-gif · [GPL-3.0-only](LICENSE)
+© 2026 pierremarcgervais-gif. Versions officielles gratuites. Logiciel fourni sans garantie.

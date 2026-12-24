@@ -36,6 +36,13 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/performance.js": ("performance.js", "text/javascript"),
           "/guide.js": ("guide.js", "text/javascript"),
           "/platform.js": ("platform.js", "text/javascript"),
+          "/auto-pose.js": ("auto-pose.js", "text/javascript"),
+          "/cues.js": ("cues.js", "text/javascript"),
+          "/attempts.js": ("attempts.js", "text/javascript"),
+          "/angles.js": ("angles.js", "text/javascript"),
+          "/study.js": ("study.js", "text/javascript"),
+          "/review.js": ("review.js", "text/javascript"),
+          "/referee.js": ("referee.js", "text/javascript"),
           "/studio.css": ("studio.css", "text/css"),
           "/english.js": ("english.js", "text/javascript"),
           "/model.js": ("model.js", "text/javascript"),
@@ -145,6 +152,9 @@ class Workshop(ThreadingHTTPServer):
         info, meta = self.info(key)
         check(data["sha"] == info["sha"])
         folder = self.cache/key
+        if kind == "sounds":
+            from .listening import analyze as detect_sounds
+            return detect_sounds(folder / "video.mp4",update)
         if kind == "suggest":
             lift = data["lift"]
             check(lift in automatic_lifts)
@@ -328,11 +338,14 @@ class Handler(BaseHTTPRequestHandler):
             parts = path.strip("/").split("/")
             check(len(parts) == 3)
             _, kind, key = parts
-            if kind in ("open", "track", "pose", "render", "coach", "suggest", "recover"):
+            if kind in ("open", "track", "pose", "render", "coach", "suggest", "recover", "sounds"):
                 return self.respond(srv.start_job(kind, key, data))
             if kind == "trial":
                 return self.respond(validation.act(srv,key,data))
             info, meta = srv.info(key)
+            if kind == "ipfreview":
+                from .ipf_study import act as ipf_review
+                return self.respond(ipf_review(srv, validation.display(srv, meta), info, data))
             if kind == "plates":
                 return self.respond(plates(srv.cache/key/"video.mp4",info,data["frame"]))
             if kind == "metadata":

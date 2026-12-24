@@ -12,11 +12,17 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
+[assembly: AssemblyTitle("Atelier vidéo M1")]
+[assembly: AssemblyProduct("Atelier vidéo M1")]
+[assembly: AssemblyFileVersion("20.0.0.0")]
+[assembly: AssemblyVersion("20.0.0.0")]
+[assembly: AssemblyCopyright("© 2026 pierremarcgervais-gif • GPL-3.0-only")]
+
 class Setup : Form
 {
     const string Product="Atelier vidéo M1";
     const string Runner="Ouvrir Atelier video.cmd";
-    const string Version="3.0.0";
+    const string Version="20.0.0";
     readonly static string Here=AppDomain.CurrentDomain.BaseDirectory;
     readonly static string HomePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AtelierVideoM1");
     Label title=new Label(), text=new Label(), status=new Label();
@@ -57,8 +63,13 @@ class Setup : Form
         Directory.CreateDirectory(dl);
         Directory.CreateDirectory(Path.Combine(root,"videos"));
         report(3,"Préparation des fichiers de l’atelier…");
-        using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))PutZip(input,root);
-        var manifest=File.ReadAllLines(Path.Combine(root,"packages.tsv"),Encoding.UTF8);
+        // Fetch and check every dependency before replacing any application file.
+        string[] manifest;
+        using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
+        using(var zip=new ZipArchive(input,ZipArchiveMode.Read))
+        using(var reader=new StreamReader(zip.GetEntry("packages.tsv").Open(),Encoding.UTF8))
+            manifest=reader.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
+        string pythonFile=null, pythonHash=null;
         int count=0;
         using(var web=new WebClient())
         foreach(var row in manifest)
@@ -79,12 +90,12 @@ class Setup : Form
                 File.Copy(file+".part",file,true);
                 File.Delete(file+".part");
             }
-            if(cols[0]=="python")
-            {
-                using(var stream=File.OpenRead(file))PutZip(stream,py);
-                File.WriteAllText(Path.Combine(py,"python312._pth"),"python312.zip\r\n.\r\n..\\..\r\n",Encoding.ASCII);
-            }
+            if(cols[0]=="python"){pythonFile=file;pythonHash=cols[1];}
         }
+        if(pythonFile==null || !Valid(pythonFile,pythonHash))throw new IOException("Composant Python absent ou incomplet.");
+        using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))PutZip(input,root);
+        using(var stream=File.OpenRead(pythonFile))PutZip(stream,py);
+        File.WriteAllText(Path.Combine(py,"python312._pth"),"python312.zip\r\n.\r\n..\\..\r\n",Encoding.ASCII);
         report(84,"Installation et vérification de la lecture vidéo…");
         var opts=new ProcessStartInfo(Path.Combine(py,"python.exe"),"-m champion_video.bootstrap");
         opts.WorkingDirectory=root;

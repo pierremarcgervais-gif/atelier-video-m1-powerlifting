@@ -215,7 +215,7 @@ class Lab(unittest.TestCase):
         self.assertIn("Version 3, 29 June 2007", (ROOT/"LICENSE").read_text(encoding="utf-8"))
 
     def test_bilingual_offline(self):
-        for name in ("passages.js", "passages-view.js", "language.js", "english.js", "guide.js", "platform.js", "strength.js", "performance.js"):
+        for name in ("passages.js", "passages-view.js", "language.js", "english.js", "guide.js", "platform.js", "auto-pose.js", "review.js", "referee.js", "cues.js", "attempts.js", "angles.js", "study.js", "strength.js", "performance.js"):
             with self.subTest(name=name), urlopen(self.srv.base+"/"+name,timeout=5) as response:
                 self.assertEqual(response.headers.get_content_type(), "text/javascript")
                 self.assertEqual(response.read(), (ROOT/"champion_video/web"/name).read_bytes())

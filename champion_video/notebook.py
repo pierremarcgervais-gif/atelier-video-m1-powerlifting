@@ -52,6 +52,21 @@ def validate(state, info, meta):
             check(key in {"squat","start","rack","still","press","locked","down"} and frame(event))
         for key, vote in seg.get("assess", {}).items():
             check(re.fullmatch("[a-zA-Z0-9_-]{1,32}", key) and vote["value"] in VOTES and frame(vote["frame"]))
+    pairs = state.get("anglePairs", [])
+    check(isinstance(pairs, list) and len(pairs) <= 80)
+    for pair in pairs:
+        check(isinstance(pair, dict) and set(pair) == {"sha", "left", "right", "a", "b"})
+        check(isinstance(pair["sha"], str) and re.fullmatch("[a-f0-9]{64}", pair["sha"]) and pair["sha"] != state["sha"])
+        check(frame(pair["left"]) and frame(pair["a"]))
+        check(all(type(pair[k]) is int and 0 <= pair[k] < 10000000 for k in ("right", "b")))
+    attempts = state.get("attemptLog", [])
+    check(isinstance(attempts, list) and len(attempts) <= 80)
+    seen = set()
+    for attempt in attempts:
+        check(isinstance(attempt, dict) and set(attempt) == {"frame", "kind"})
+        check(frame(attempt["frame"]) and attempt["frame"] not in seen)
+        check(attempt["kind"] in ("noted", "ignore"))
+        seen.add(attempt["frame"])
     for mark in state["marks"]:
         check(frame(mark["frame"]) and len(mark["pts"]) == MARKS[mark["type"]] and all(map(point, mark["pts"])))
     scale = state.get("scale")

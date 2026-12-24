@@ -497,3 +497,180 @@ test('IPF · timing alerts, reversal, geometric markers and actual commands',()=
  assert(review(p,r).warnings.some(e=>e.key==='deadlift4'));
  assert.deepEqual(checks('deadlift').map(c=>c.code),[2,2,1,1,3]);
 });
+
+import {assess,automaticPanel} from '../champion_video/web/referee.js';
+import {keyFrames,mapBody,scanKey,subject} from '../champion_video/web/auto-pose.js';
+import {card} from '../champion_video/web/platform.js';
+
+function trial4(lift){
+ const [p,r]=platformSet(lift);
+ Object.assign(p,{id:'A',meta:{id:'test'},index:0});
+ Object.assign(p.info,{w:1280,sha:'test',frames:p.info.pts.length});
+ p.state.segments=[r];
+ return [p,r];
+}
+function dip4(p,peak=67){
+ for(const [i,offset] of [4,9,14,18,15].entries())p.state.points[peak+i+1][1]=p.state.points[peak][1]+offset;
+}
+function pose4(p,frames,limb,off=0){
+ p.ipfPose??={rows:{},blocked:{}};
+ for(const frame of frames){
+  const row=p.ipfPose.rows[frame]??=Array(14).fill(null);
+  for(const [i,x,y,c=1] of limb)row[i+off]=[x,y,c];
+ }
+}
+test('V4 · sustained reversal flags a possible blue card, never an automatic white',()=>{
+ for(const lift of ['squat','bench','deadlift']){
+  const [p,r]=trial4(lift);
+  assert.equal(assess(p,r).status,'neutral');
+  dip4(p);
+  const expected=lift==='bench'?'check':'red';
+  const {status,rows}=assess(p,r);
+  assert.equal(status,expected);
+  const row=rows.find(x=>x.level===expected);
+  assert.equal(row.frame,71);
+  assert.equal(checks(lift).find(x=>x.key===row.key).code,2);
+  const html=automaticPanel(p,r,checks(lift),card);
+  assert(html.includes('data-f="71"')&&html.includes('2 · bleue'));
+  if(lift==='bench')assert(row.reason.includes('barre entière'));
+ }
+});
+test('V4 · a lost track, a single bounce or a tentative lockout cannot be a definite reversal',()=>{
+ const [p,r]=trial4('deadlift');
+ p.state.points[65][1]+=14;
+ assert.equal(assess(p,r).status,'neutral');
+ dip4(p);
+ p.state.points[68][2]=.3;
+ assert.equal(assess(p,r).status,'neutral');
+ p.state.points[68]=null;
+ assert.equal(assess(p,r).status,'neutral');
+ const [late,event]=trial4('deadlift');
+ late.state.points[90][1]=171;
+ for(let f=91;f<=94;f++)late.state.points[f][1]=180;
+ assert.equal(assess(late,event).status,'check');
+ assert(assess(late,event).rows.some(x=>x.reason.includes('tassement')));
+});
+test('V4 · cue timing compares markers only, with no bench pause minimum',()=>{
+ const [p,r]=trial4('bench');
+ for(let f=30;f<52;f++)p.state.points[f][1]=310-Math.abs(40-f)*5;
+ assert.equal(assess(p,r).status,'check');
+ assert(assess(p,r).rows.some(x=>x.reason.includes('Aucune durée minimale')));
+ r.events={press:60};
+ assert(assess(p,r).rows.some(x=>x.level==='red'&&x.key==='bench3'));
+ r.status='review';
+ assert.equal(assess(p,r).status,'check');
+ r.status='complete';
+ r.events={press:51,start:19};
+ assert(assess(p,r).rows.some(x=>x.level==='red'&&x.key==='benchsignals'));
+ r.events={};
+ assert(!assess(p,r).rows.some(x=>x.level==='red'));
+});
+test('V4 · a marked Down can reveal early lowering, no deadlift start cue is required',()=>{
+ const [p,r]=trial4('deadlift');
+ for(let f=96;f<121;f++)p.state.points[f][1]=170+(f-95)*4;
+ assert.equal(assess(p,r).status,'neutral');
+ r.events.down=115;
+ const risk=assess(p,r).rows.find(x=>x.level==='red');
+ assert.equal(risk.key,'deadlift4');
+ assert.equal(checks('deadlift').find(x=>x.key===risk.key).code,3);
+ assert(risk.frame>r.top&&risk.frame<115);
+});
+test('V4 · distinguish anatomical depth from the plate and abstain with insufficient evidence',()=>{
+ for(const lift of ['squat','bench']){
+  const [p,r]=trial4(lift),bench=lift==='bench',key=bench?'bench2':'squat1';
+  const limb=bench?[[0,240,260],[1,340,210]]:[[4,400,340],[3,285,275]];
+  const depth=()=>assess(p,r).rows.find(x=>x.key===key);
+  pose4(p,[38,40],limb);
+  assert.equal(depth().level,'neutral');
+  pose4(p,[42],limb);
+  assert.equal(depth().level,'red');
+  assert.equal(depth().points.length,2);
+  assert.equal(checks(lift).find(x=>x.key===key).code,1);
+  const opposite=structuredClone(limb);opposite[1][2]+=100;
+  pose4(p,[38,40,42],opposite,7);
+  assert.equal(depth().level,'check');
+  p.ipfPose.blocked[40]='multiple';
+  assert.equal(depth().level,'neutral');
+  assert.match(depth().reason,/Plusieurs/);
+ }
+});
+test('V4 · stable joint extension deficits require three reliable observations near the actual phase',()=>{
+ for(const lift of ['bench','squat','deadlift']){
+  const [p,r]=trial4(lift),k=lift==='bench'?0:3,limb=[[k,210,140],[k+1,210,220],[k+2,270,270]];
+  pose4(p,[95,97,99,101],limb);
+  const risk=assess(p,r).rows.find(x=>x.level==='red');
+  assert.equal(risk.points.length,3);
+  const code=checks(lift).find(x=>x.key===risk.key).code;
+  assert.equal(code,lift==='deadlift'?1:2);
+  limb[1][3]=.7;pose4(p,[95,97,99,101],limb);
+  assert.equal(assess(p,r).status,'neutral');
+  limb[1][3]=1;pose4(p,[75,77,79],limb);
+  assert.equal(assess(p,r).status,'neutral');
+ }
+});
+test('V4 · rotation, identity ambiguity, skipped sets and duplicate timestamps',()=>{
+ const [p,r]=trial4('bench'),li=Array(33).fill(null);li[11]={x:.2,y:.5,visibility:1};
+ assert.deepEqual(mapBody(li,1,1280,720)[0],[640,576,1]);
+ assert.deepEqual(mapBody(li,-1,1280,720)[0],[640,144,1]);
+ assert.deepEqual(mapBody(li,0,1280,720)[0],[256,360,1]);
+ const row=[[400,400,1],[370,300,1],[380,190,1],[650,390,1],null,null,null];
+ assert(subject([row],'bench',[361,224],p.info));
+ assert(subject([row,row],'bench',[361,224],p.info).ambiguous);
+ const key=scanKey(p),frames=keyFrames(p.info,[r,r],'bench');
+ assert(frames.includes(r.bottom)&&frames.includes(r.top)&&new Set(frames).size===frames.length);
+ for(const status of ['partial','skip','short']){
+  r.status=status;
+  assert.notEqual(scanKey(p),key);
+  assert.equal(assess(p,r).status,'neutral');
+  assert.deepEqual(keyFrames(p.info,[r],'bench'),[]);
+ }
+});
+test('V4 · sensor choices, manual votes and data stay separate from automatic reasons in both languages',()=>{
+ const [p,r]=trial4('squat');dip4(p);
+ const original=assess(p,r);
+ r.assess.squat2={frame:30,value:'visible'};p.state.sensor=1;p.state.notes=['privé'];
+ const data=JSON.stringify(p);
+ assert.deepEqual(assess(p,r),original);
+ try{
+  setLanguage('en');
+  const html=automaticPanel(p,r,checks('squat'),card);
+  assert(html.includes('Risk detected')&&html.includes('2 · blue')&&html.includes('Plate moved down'));
+  assert(!html.includes('privé'));
+ }finally{setLanguage('fr')}
+ assert.equal(JSON.stringify(p),data);
+});
+
+import {relativeHeight} from '../champion_video/web/referee.js';
+test('V4 · relative plate height is context only and requires two other comparable reps',()=>{
+ const [p,r]=trial4('squat');
+ p.state.segments.push({...r,bottom:41});
+ assert.equal(relativeHeight(p,r),null);
+ p.state.segments.push({...r,bottom:42});
+ const row=relativeHeight(p,r);
+ assert.equal(row.peers,2);assert.equal(row.reference,277);assert.equal(row.level,'neutral');
+ assert.equal(assess(p,r).status,'neutral');
+ p.state.points[41][0]=300;
+ assert.equal(relativeHeight(p,r),null);
+ p.state.points[41][0]=35;
+ p.state.segments[1].status='skip';
+ assert.equal(relativeHeight(p,r),null);
+});
+test('V4 · screen for a second dip before the marked push, never infer assistance',()=>{
+ for(const lift of ['bench','squat']){
+  const [p,r]=trial4(lift);
+  for(const [j,y] of [280,278,274,270,268,270,274,278,279,272,260,244,256].entries())
+   p.state.points[r.bottom+j][1]=y;
+  const output=assess(p,r);
+  const row=output.rows.find(x=>x.key===(lift==='bench'?'benchdrive':'squat2')&&x.level==='check');
+  assert(row&&row.frame>=44&&row.frame<r.push);
+  assert.equal(output.status,'check');
+ }
+});
+test('V4 · no red based on a missing plate reference or a weak timing track',()=>{
+ const [p,r]=trial4('squat');
+ pose4(p,[38,40,42],[[4,400,340],[3,285,275]]);
+ p.state.points[40]=null;
+ assert.equal(assess(p,r).status,'check');
+ r.events={squat:30};p.state.points[53]=null;
+ assert.equal(assess(p,r).status,'check');
+});

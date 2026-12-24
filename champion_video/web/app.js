@@ -1,15 +1,22 @@
 // SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
 // SPDX-License-Identifier: GPL-3.0-only
 import {t as ui,formatNumber as fmt,locale,language,labelsFor,localMessage,installLanguagePicker} from './language.js';
+import {showReview} from './review.js';
 import {showPassages} from './passages-view.js';
 import {velocityEstimate,frameSensitivity,intervalCheck,profileEstimate} from './model.js';
 import {trialInterface,concealed} from './validation.js';
+import {studyWindow} from './study.js';
+import {anglesPanel,angleReadout,pairOf,linkPair} from './angles.js';
+import {attemptsPanel,logAttempt,attemptText} from './attempts.js';
+import {soundPanel,suggestedCues} from './cues.js';
+import {scanPose,scanKey} from './auto-pose.js';
+import {assess,automaticPanel,textLight} from './referee.js';
 import {platform,checks,card,cueAt,review} from './platform.js';
 import {variant,variantLabel,presets} from './strength.js';
 import {performanceView} from './performance.js';
-import {guide} from './guide.js';
+import {guide,exampleWindow} from './guide.js';
 const lang=(fr,en)=>language()==='en'?en:fr;
-const release='2.0'; // Frozen velocity model. Presentation version 3.0.
+const release='2.0'; // Frozen velocity model. Presentation version 20.0.
 const occasion=m=>m.occasion==='training'?lang('Entraînement','Training'):m.occasion==='meet'?lang('Compétition','Meet'):lang('Non classée','Unclassified');
 let varFilter='',contextFilter='';
 import {kept,missingReps,manualRep,clamp,dist,angle,vertical,bodyAngles,frameAt,seekTime,poseAt,scaleOf,speed,summary,sensorSet,sensorRep,comparisonSuggestions,criteria as rules,rulePage,rulebook,names as lifts,statuses as statusesFR,votes as votesFR,phases} from './metrics.js';
@@ -127,7 +134,21 @@ const remember=()=>{
  if(!A)return;
  localStorage.setItem('atelier:last',JSON.stringify({a:A.meta.id,b:B?.meta.id,c:C?.meta.id,ai:A.index,bi:B?.index,ci:C?.index,sync}));
 };
+let listening=null;
+function stopListening(){
+ if(!listening)return;
+ const audio=listening;listening=null;audio.pause();audio.removeAttribute('src');audio.load();
+}
+async function listen(p,f){
+ jump(f,p);
+ const t=timeOf(p,f),audio=listening=new Audio(p.video.src);
+ audio.currentTime=Math.max(0,t-.55);
+ audio.ontimeupdate=()=>{if(listening===audio&&audio.currentTime>t+1.2)stopListening()};
+ audio.onended=()=>{if(listening===audio)stopListening()};
+ try{await audio.play()}catch(err){if(listening===audio){stopListening();throw err}}
+}
 function pause(){
+ stopListening();
  playing=false;cancelAnimationFrame(raf);screens().forEach(p=>p.video.pause());
  $('#play').innerHTML=icon('play');
 }
@@ -173,13 +194,18 @@ function align(k=sync,go=true){
  }
  drawAll();remember();
 }
+function restorePair(){
+ const link=pairOf(A,B);
+ if(!link)return false;
+ pause();single=true;position(A,link.a);position(B,link.b);align('manual',false);return true;
+}
 function selectRep(p,index){
  if(adding)cancelAdding();
  if(!p.state.segments[index])return;
  p.index=index;single=!!rep(A);cancelDraw();
  const k=sync==='manual'?'bottom':sync;
  position(p,phaseIndex(p,k));
- align(k);updateHeaders();renderPanel();drawAll();
+ if(!restorePair())align(k);updateHeaders();renderPanel();drawAll();
 }
 function syncFollowers(force=false){
  for(const p of screens().slice(1)){
@@ -193,12 +219,13 @@ function syncFollowers(force=false){
   }
  }
 }
-async function play(){
+async function play(excerpt=null){
+ stopListening();
  if(!A)return;
  if(playing){pause();return}
- cancelDraw();const [lo,hi]=bounds();
+ cancelDraw();const [lo,hi]=excerpt?[excerpt.lo,excerpt.hi]:bounds();
  if(sec(A)<lo||sec(A)>=hi-.025)position(A,frameAt(A.info.pts,lo));
- for(const p of screens()){p.video.playbackRate=+$('#speed').value;p.video.muted=p!==A||muted}
+ for(const p of screens()){p.video.playbackRate=excerpt?.rate??+$('#speed').value;p.video.muted=p!==A||muted}
  playing=true;$('#play').innerHTML=icon('pause');
  syncFollowers(true);
  try{await A.video.play()}catch(e){pause();throw e}
@@ -206,6 +233,7 @@ async function play(){
   if(!playing)return;
   const t=A.video.currentTime;
   if(t>=hi||A.video.ended){
+   if(excerpt){jump(excerpt.frame,excerpt.p);return}
    if(!loop){pause();jump(frameAt(A.info.pts,hi));return}
    position(A,frameAt(A.info.pts,lo));A.video.play().catch(problem);syncFollowers(true);
   }
@@ -443,7 +471,7 @@ async function openVideo(id,slot='A',index=0,keep=false){
  if(slot==='C')C=p;else if(slot==='B')B=p;else A=p;
  Object.assign(getItem(id)||{},data.meta);
  single=!!B&&screens().every(rep);
- if(B)align(sync==='manual'?'bottom':sync);
+ if(B){if(!restorePair())align(sync==='manual'?'bottom':sync)}
  else{position(p,0)}
  updateHeaders();renderPanel();drawAll();
  findAutomatic(p);
@@ -526,6 +554,22 @@ function draw(p){
    const angles=bodyAngles(row,off);
    if(!B||p.zoom>1)for(const [k,i] of [['Coude',1],['Genou',4]])if(Number.isFinite(angles[k]))tag(pts[i],fmt(angles[k],0)+'°',col);
   }
+ }
+ const focusIPF=p.ipfFocus;
+ if(tab==='ipf'&&p===chosen()&&focusIPF?.frame===f&&focusIPF.segment===rep(p)){
+  const q=focusIPF.points,accent=focusIPF.level==='red'?'#ff797b':focusIPF.level==='check'?'#ffca79':'#8ce5ff';
+  if(q){
+   if(['squat1','bench2'].includes(focusIPF.key))path([[0,q[0][1]],[w,q[0][1]]],accent,1.3,[4,4]);
+   if(focusIPF.key==='deadlift3')path([[q[1][0],0],[q[1][0],h]],accent,1,[3,4]);
+   path(q,accent,2.2);q.forEach(a=>dot(a,accent,4));
+  }
+  if(Number.isFinite(focusIPF.reference)){
+   const y=focusIPF.reference;
+   path([[0,y],[w,y]],'#ffcc85',1.5,[7,4]);
+   tag([4*unit,y],lang('Médiane','Median')+' · '+focusIPF.peers+' reps','#ffcc85');
+  }
+  const anchor=q?.[0]||points[f];
+  if(anchor)tag(anchor,'IPF · '+fmt(timeOf(p,f),3)+' s',accent);
  }
  const marks=state.marks.filter(m=>m.frame===f);
  if(state.scale?.frame===f)marks.push({...state.scale,type:'scale'});
@@ -637,6 +681,7 @@ function drawAll(){
   if(changed){updateHeaders();renderPanel()}
  }
  for(const p of screens())draw(p);
+ if(tab==='ipf'&&B)angleReadout($('#angleReadout'),A,B);
  const bar=$('#scrub'),[lo,hi]=bounds();
  bar.min=frameAt(A.info.pts,lo);bar.max=frameAt(A.info.pts,hi);bar.value=A.f;
  bar.style.setProperty('--pct',clamp((sec(A)-lo)/(hi-lo)*100,0,100)+'%');
@@ -873,13 +918,67 @@ function eventRows(p,r){
  <table>${Object.entries(events[p.state.lift]).map(([key,name])=>`<tr><td>${name}</td><td>${times[key]!=null?timeLink(p,times[key]):'—'}</td><td>${btn('event',ui('Placer ici'),`data-key="${key}"`)}${Number.isInteger(times[key])?btn("event","×",`data-key="${key}" data-clear="1" aria-label="${ui("Effacer")} ${name}"`,"quiet"):""}</td></tr>`).join('')}</table>
  ${stop==null?'':`<p class="lime">${ui("Arrêt observé → Press ·")} ${fmt(stop,3)} s</p>`}</details>`;
 }
+// Run at most one local pose model. Results live only as long as the pane.
+let scanQueue=Promise.resolve();
+function progressIPF(p){
+ const el=$('#poseStatus'),task=p.autoTask;
+ if(!el||chosen()!==p||!task)return;
+ el.dataset.scan=task.status;
+ const text={
+  pending:lang('Analyse locale en attente…','Waiting for local analysis…'),
+  scanning:lang('Posture en cours','Scanning posture')+' · '+task.progress,
+  done:task.found===0?lang('Posture non mesurable sur les images ciblées.','No usable pose in sampled frames.'):
+   lang('Série · Silhouette repérée sur ','Set · Body found in ')+task.progress+' '+lang('images ciblées','sampled frames'),
+  simulation:lang('Simulation du disque, sans athlète.','Plate simulation without a lifter.'),
+  unsupported:lang('Modèle de posture indisponible. La trajectoire reste accessible.','Pose model unavailable. The bar path is still available.'),
+  failed:lang('Posture indisponible pour cette vidéo.','Pose unavailable for this video.'),
+  idle:lang('Confirme une répétition dans Repères.','Confirm a rep in Markers.')
+ };
+ el.textContent=text[task.status];
+ if(task.status==='failed')el.insertAdjacentHTML('beforeend',btn('ipf-retry',lang('Réessayer','Retry'),'','quiet'));
+}
+function prepareIPF(p){
+ const key=scanKey(p),points=p.state.points;
+ if(p.autoTask?.key===key&&p.autoTask.points===points)return;
+ p.ipfPose=null;p.ipfFocus=null;
+ const status=!total(p)?'idle':p.meta.simulation?'simulation':!canPose?'unsupported':'pending';
+ const task=p.autoTask={key,points,status,progress:''};
+ if(status!=='pending')return;
+ const valid=()=>screens().includes(p)&&p.autoTask===task&&p.state.points===points&&scanKey(p)===key;
+ scanQueue=scanQueue.then(async()=>{
+  if(!valid())return;
+  try{
+   const data=await scanPose(p,valid,(n,all)=>{
+    if(!valid())return;
+    task.status='scanning';task.progress=n+' / '+all;progressIPF(p);
+   });
+   if(!valid())return;
+   task.status='done';task.found=Object.keys(data.rows).length;task.progress=task.found+' / '+data.frames;
+   p.ipfPose=data;
+  }catch(err){
+   if(!valid())return;
+   task.status='failed';
+  }
+  if(valid()&&chosen()===p){
+   if(tab==='ipf'){renderPanel();drawAll()}
+   else updateIPFBadge(p);
+  }
+ }).catch(problem);
+}
 function ipf(){
  const p=chosen(),s=p.state,r=rep(p),items=checks(s.lift),marks=r?.assess||{};
  const t=s.lift==='bench'?'elbow':s.lift==='squat'?'depth':'shoulder';
  return group('',spread(`<h3>${ui("Grille IPF")}`+(r?' · R'+(p.index+1):'')+'</h3>',slotControl())+
   (!p.meta.competition?`<p class="amber">${ui("Variante ou mouvement à préciser. Vérifie la pertinence de ces critères.")}</p>`:'')+
+  (items.length&&!r?attemptsPanel(p):'')+
   (!r?btn('newrep',ui('Définir une répétition'),`data-slot="${p.id}"`):!items.length?btn('metadata',ui('Choisir le mouvement')):
-  `${platform(p,r,timeLink)}<div class="ipfActions">${eventRows(p,r)}
+  `<div class="ipfShortcuts">
+  ${p.id==='A'&&kept(r)?btn('ipf-tool',lang('Audio','Audio'),'data-target="soundBox"'):''}
+  ${btn('ipf-tool',lang('Tentatives','Attempts'),'data-target="attemptsBox"')}
+  ${btn('ipf-tool',lang('Deux angles','Two angles'),'data-target="anglesBox"')}</div>
+  ${automaticPanel(p,r,items,card)}${soundPanel(p,r)}${attemptsPanel(p)}${anglesPanel(A,B)}
+  ${!concealed(p.meta)&&total(p)?`<div class="toolLine"><button data-act="ipf-study" data-slot="${p.id}">${lang('Validation indépendante','Independent review')} ↗</button></div>`:''}
+  ${platform(p,r,timeLink)}<div class="ipfActions">${eventRows(p,r)}
   ${s.lift==='bench'?`<p>${ui("Bas → montée")} `+fmt(segmentMetrics(p).pause,3)+` ${ui("s. Vérifie séparément le contact, l’immobilité et le signal.")}</p>`:''}
   <p>${s.lift==='squat'?ui('Hanche et genou du même côté. Un niveau égal ne suffit pas.'):s.lift==='bench'?ui('Mesure chaque côté séparément si visible.'):ui('Utilise une vue de profil à la fin du tirage.')}</p></div>
   ${btn('tool',t==='depth'?ui('Tracer genou → hanche'):t==='elbow'?ui('Tracer épaule → coude'):ui('Tracer barre → deltoïde'),`data-type="${t}"`)}
@@ -913,15 +1012,45 @@ function notesPanel(){
  group(`${ui("Notes de la série ·")} `+rows.length,rows.map(n=>noteBox(n)).join('')||`<p>${ui("Les notes horodatées apparaîtront ici et dans le carnet.")}</p>`)+
  (linked.length?group(ui('Même mouvement · autres séries'),linked.slice(0,6).map(n=>noteBox(n,true)).join('')+btn('book',ui('Tout le carnet'))):'');
 }
+// The motion check is available on opening. Only load the local pose model in IPF.
+function updateIPFBadge(p){
+ const badge=$('[data-tab="ipf"]');
+ const reset=()=>{
+  delete badge.dataset.signal;delete badge.dataset.alerts;
+  badge.removeAttribute('title');badge.removeAttribute('aria-label');
+ };
+ if(!p||!automaticLift(p.state)||!p.state.segments.length)return reset();
+ if(p.autoTask&&(p.autoTask.key!==scanKey(p)||p.autoTask.points!==p.state.points)){
+  p.autoTask=null;p.ipfPose=null;p.ipfFocus=null;
+ }
+ const statuses=p.state.segments.map(r=>assess(p,r).status);
+ const flags=statuses.flatMap((s,i)=>s==='red'||s==='check'?['R'+(i+1)]:[]);
+ if(!flags.length)return reset();
+ badge.dataset.signal=statuses.includes('red')?'red':'check';
+ badge.dataset.alerts=flags.length;
+ badge.title='IPF · '+lang('À revoir','Review')+' · '+flags.join(', ');
+ badge.setAttribute('aria-label',badge.title);
+}
 function renderPanel(){
- const showSignals=$('#signals')?.open;
+ updateIPFBadge(chosen());
+ const expanded=Array.from(panel.querySelectorAll('.ipfBox[open]'),el=>el.id);
+ const showSignals=$('#signals')?.open,details=$('#autoDetails');
+ const keepDetails=details&&details.closest('.autoPanel').dataset.rep===chosen()?.meta.id+'-'+chosen()?.index?details.open:null;
  $$('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  if(!A){panel.innerHTML=group(ui('Première série'),`<p>${ui("Ajoute une vidéo et indique le mouvement pour détecter les montées. Tu pourras isoler les répétitions, les comparer et garder des notes sur chaque image.")}</p>`);return}
  const pos=panel.scrollTop;
+ if(tab==='ipf'&&automaticLift(chosen().state))prepareIPF(chosen());
  panel.innerHTML=({measures,ipf,markers,notes:notesPanel})[tab]();panel.scrollTop=pos;
  if(showSignals&&$('#signals'))$('#signals').open=true;
+ if(keepDetails!=null&&$('#autoDetails'))$('#autoDetails').open=keepDetails;
+ if(tab==='ipf'){
+  angleReadout($('#angleReadout'),A,B);
+  for(const el of panel.querySelectorAll('.ipfBox'))el.open=expanded.includes(el.id);
+  progressIPF(chosen());
+ }
+ panel.scrollTop=pos;
 }
-function switchTab(v){tab=v;renderPanel();panel.scrollTop=0;drawAll()}
+function switchTab(v){stopListening();tab=v;renderPanel();panel.scrollTop=0;drawAll()}
 
 
 function library(slot='A'){
@@ -1050,7 +1179,7 @@ function syncModal(){
  ${btn('close',ui('Terminé'),'','primary')}</div>`);
 }
 function help(){
- openModal(ui('Prise en main · 3.0'),`<div class="stack">
+ openModal(ui('Prise en main · 20.0'),`<div class="stack">
  ${group(ui('1 · Ouvrir une série'),`<p>${ui("Choisis une vidéo dans la bibliothèque. Avec un téléphone fixe, préfère une vue latérale de niveau, assez loin pour dégager la barre et les articulations. Filme l’effort en temps réel. Évite les montages.")}</p>`)}
  ${group(ui('2 · Suivre puis contrôler'),`<p>${ui("La détection démarre automatiquement pour les trois mouvements. La vidéo entière reste accessible avec V. R permet de retrouver une montée absente. Dans Mesures, Suivre la barre permet de placer le point manuellement. Vérifie la descente en orange et la montée en couleur. Utilise Repères pour corriger les phases ou tracer un angle. Calibre chaque vidéo séparément avant de comparer en m/s.")}</p>`)}
  ${group(ui('3 · Vérifier les vitesses'),`<p>${ui("Dans Bibliothèque, le filtre RepOne à choisir réunit les séries ambiguës. Dans Mesures, sélectionne la série RepOne filmée. La moyenne et le pic estimés utilisent les autres répétitions. Au deadlift, revois le décollage et le sommet. Un décalage stable entre vidéo et capteur peut ajuster la moyenne. Le pic reste lié à la vitesse locale du tracé.")}</p>`)}
@@ -1171,14 +1300,21 @@ function exportNow(action){
   for(const [key,label] of Object.entries(events[A.state.lift]||{}))if(r.events?.[key]!=null)lines.push('- '+label+' · '+fmt(timeOf(A,r.events[key]),3)+' s');
   if(checks(A.state.lift).length){
    const verdict=review(A,r);
-   lines.push('IPF · '+lang('revue expérimentale, un angle','experimental, one angle')+' · '+verdict.status);
+   const auto=assess(A, r);
+   lines.push('IPF · '+lang('analyse automatique expérimentale, un angle','experimental automatic review, one angle')+' · '+textLight(auto.status));
+   for(const row of auto.rows){
+    const code=verdict.items.find(c=>c.key===row.key)?.code;
+    lines.push('- '+textLight(row.level)+(['red','check'].includes(row.level)&&code?' · #'+code:'')+' · '+row.reason+' · '+fmt(timeOf(A,row.frame),3)+' s');
+   }
+   lines.push('','IPF · '+lang('ta grille','your checklist')+' · '+verdict.status);
    verdict.items.forEach(({key,title,code})=>{const vote=r.assess?.[key];if(vote)lines.push('- '+title+' · '+votes[vote.value]+(vote.value==='risk'?' · #'+code:'')+' · '+fmt(timeOf(A,vote.frame),3)+' s')});
-   verdict.evidence.forEach(e=>lines.push('- '+e.text+' · '+fmt(timeOf(A,e.frame),3)+' s'));lines.push('');
+   verdict.evidence.filter(e=>!e.auto).forEach(e=>lines.push('- '+e.text+' · '+fmt(timeOf(A,e.frame),3)+' s'));lines.push('');
   }
  });
  for(const mark of A.state.marks)lines.push('- '+toolNames[mark.type]+' · '+markText(mark)+' · '+fmt(timeOf(A,mark.frame),3)+' s');
  lines.push('','## Notes','');
  for(const n of ownNotes(A))lines.push('### '+ui(n.kind)+' · '+fmt(n.time,3)+' s','',...n.text.split('\n').map(l=>'> '+l.replaceAll('<','&lt;').replaceAll('[','&#91;')),'');
+ lines.push(...attemptText(A));
  lines.push(ui('[Règlement IPF](')+rulebook+')');
  download(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}),name+'.md');
 }
@@ -1209,6 +1345,13 @@ const studies=trialInterface({api,esc,fmt,btn,opt,openModal,close,refresh,messag
   updateHeaders();renderPanel();drawAll();
  }
 });
+function previewAt(p,frame){
+   const t=sec(p)-offset(p);
+   const lo=Math.max(0,t-.45),hi=Math.min(A.info.pts.at(-1),t+.45);
+   if(hi-lo<.05)return message(lang('Image hors de la plage commune.','Frame outside the common range.'),true);
+   position(A,frameAt(A.info.pts,lo));syncFollowers(true);
+   return play({p,lo:sec(A),hi,rate:.25,frame});
+}
 async function handle(actName,d){
  const p=d.slot?pane(d.slot):chosen();
  if(actName==='close')return close();
@@ -1217,6 +1360,87 @@ async function handle(actName,d){
  if(dirty)return;
  if(actName==='validation'||actName.startsWith('study-'))return studies.action(actName,d);
  switch(actName){
+ case 'series':{
+  if(!p||!p.state.segments.length)return message(lang('Ouvre une série et définis une répétition.','Open a set and mark a rep.'));
+  if(adding)return message(lang('Termine le repère en cours.','Finish the current marker.'));
+  return showReview(p,{openModal,esc,download,problem,go(i,f,mode){
+   if(!screens().includes(p)||!p.state.segments[i]||!Number.isFinite(timeOf(p,f)))return;
+   close();focus=p.id;selectRep(p,i);if(['ipf','slow'].includes(mode))switchTab('ipf');jump(f,p);
+   if(mode==='slow')return previewAt(p,f);
+  }});
+ }
+ case 'ipf-example':return exampleWindow(openModal,d.lift,d.mode);
+ case 'ipf-tool':{
+  const section=document.getElementById(d.target);
+  if(section){section.open=true;section.scrollIntoView({block:'nearest'});section.querySelector('summary')?.focus({preventScroll:true})}
+  return;
+ }
+ case 'ipf-study':{
+  if(['pending','scanning'].includes(p.autoTask?.status))return message(lang('Attends la fin de l’analyse de posture.','Wait for pose analysis to finish.'));
+  return studyWindow(p,{api,openModal,download,problem});
+ }
+ case 'angle-step':{
+  pause();single=true;position(p,p.f+Number(d.step));align('manual',false);updateHeaders();drawAll();return;
+ }
+ case 'angle-bind':{
+  pause();
+  if(!B||!linkPair({...A,state:{...A.state}},B))return message(lang('Reste près de la répétition choisie dans les deux vues.','Stay near the selected rep in both views.'),true);
+  single=true;align('manual',false);updateHeaders();
+  return commit(A,()=>linkPair(A,B));
+ }
+ case 'angle-restore':{
+  const link=pairOf(A,B);if(!link)return;
+  restorePair();updateHeaders();renderPanel();drawAll();return;
+ }
+ case 'angle-unlink':{
+  const link=pairOf(A,B);if(!link)return;
+  return commit(A,s=>s.anglePairs=s.anglePairs.filter(v=>v!==link));
+ }
+ case 'attempt':{
+  pause();const f=d.f==null?p.f:Number(d.f);
+  if(d.kind==='undo')return commit(p,s=>{s.attemptLog=(s.attemptLog||[]).filter(x=>x.frame!==f)});
+  if(!logAttempt({...p,state:{...p.state}},f,d.kind))return message(lang('Un repère existe déjà ici ou le relevé est plein.','Already marked here or the log is full.'),true);
+  return commit(p,()=>logAttempt(p,f,d.kind));
+ }
+ case 'find-cues':{
+  const data=await job('sounds/'+A.meta.id,{sha:A.info.sha},lang('Recherche des sons','Finding sounds'));
+  if(p===A){p.sound=data;renderPanel()}
+  return;
+ }
+ case 'listen-audio':return listen(p,+d.f);
+ case 'accept-cue':{
+  if(p!==A||!rep(p))return;
+  const cue=suggestedCues(p,rep(p)).find(c=>c.name===d.key&&c.frame===+d.f&&!c.confirmed);
+  if(!cue)return;
+  const target=rep(p);jump(cue.frame,p);
+  if(rep(p)!==target)return;
+  return handle('event',{slot:'A',key:cue.name});
+ }
+ case 'ipf-retry':p.autoTask=null;renderPanel();return;
+ case 'ipf-rep':selectRep(p,+d.i);return;
+ case 'ipf-manual':$('.platform')?.scrollIntoView({block:'start'});return;
+ case 'ipf-replay':case 'ipf-note':case 'ipf-frame':{
+  const group=$('.ipfTools'),row=Number(d.row??group.dataset.row);
+  const match=assess(p,rep(p)).rows[row];
+  if(!match||d.f!=null&&match.frame!==+d.f)return;
+  p.ipfFocus={...match,segment:rep(p)};
+  jump(match.frame,p);
+  group.dataset.row=row;
+  group.querySelector('span').textContent=fmt(timeOf(p,match.frame),3)+' s';
+  for(const el of panel.querySelectorAll('.autoClue'))el.setAttribute('aria-pressed',String(+el.dataset.row===row));
+  if(actName==='ipf-note'&&p===A){
+   if(draft.trim()){message(lang('Une note est en cours. Enregistre-la avant de continuer.','Save your current note first.'),true);return}
+   const code=checks(p.state.lift).find(x=>x.key===match.key)?.code;
+   kind='Observation';bound={f:match.frame,time:sec(p),id:crypto.randomUUID().replaceAll('-',''),rep:p.index+1};
+   draft=lang('IPF expérimental','Experimental IPF')+' · R'+(p.index+1)+' · '+textLight(match.level)+(['red','check'].includes(match.level)&&code?' · #'+code:'')+' · '+match.reason;
+   switchTab('notes');const field=$('#noteText');field.focus();field.setSelectionRange(draft.length,draft.length);
+   return;
+  }
+  if(actName==='ipf-replay'){
+   return previewAt(p,match.frame);
+  }
+  return;
+ }
  case 'performance':return performanceView({api,job,openModal,close,esc,opt,btn,message,problem,refresh,all,screens:screens(),chosen:chosen()?.meta});
  case 'help':return guidance().menu();
  case 'tour':return guidance().tour();

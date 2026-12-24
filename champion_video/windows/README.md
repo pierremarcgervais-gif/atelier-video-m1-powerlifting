@@ -1,14 +1,35 @@
-# Atelier vidéo M1 · 3.0.0
+# Atelier vidéo M1 · 20.0.0
 
 Un outil gratuit pour analyser localement des séries de squat, de bench press et de deadlift sur PC Windows x64. Aucun compte requis. Les mesures et les notes restent dans ton installation personnelle.
 
-## Premiers pas en 3.0
+## Studio de série
+
+Ouvre la simulation depuis la bibliothèque. Dans **Studio → Trajectoires**, choisis une répétition puis sa référence. Le curseur compare la hauteur atteinte au même instant de la poussée. Clique sur le pourcentage pour retrouver l’image la plus proche.
+
+- **Rythme** affiche le temps passé dans chaque quart de la montée. Clique sur un bloc pour le revoir.
+- **Vitesses** garde deux colonnes distinctes. La perte est calculée par rapport à la meilleure moyenne atteinte jusqu’à cette répétition. Vérifie l’échelle et sélectionne la série RepOne dans Mesures.
+- **Commandes** compare les signaux que tu as placés avec les repères du mouvement. **Revue IPF** ouvre un instant précis ou rejoue un passage à 0,25×. Ouvre d’abord l’onglet IPF du lecteur pour analyser la posture.
+- **Loupe** montre trois images de ta vidéo autour du repère. **Suivi** indique les ruptures qui empêchent la comparaison.
+- **Partager** crée une carte PNG carrée, verticale ou portrait. Seuls les tracés, le mouvement, les durées et les numéros des répétitions sont dessinés. Les autres outils d’export peuvent contenir des images et des renseignements personnels.
+
+## Revoir un essai en 20.0
+
+1. Dans **Menu → Essayer les feux IPF**, change de mouvement, puis simule une perte du suivi. Cette démonstration n’ouvre aucun fichier personnel.
+2. Choisis une vidéo, sa variante, son contexte et sa charge. Vérifie la répétition et le tracé. L’onglet **IPF** repère les risques possibles. Clique sur un motif, revois le passage à 0,25× et prépare une note.
+3. Consulte **Qualité du cadrage**. Un côté masqué reste incertain. Dans **Audio**, écoute les passages proposés sur la piste de A avant de confirmer la commande. Un signal sonore peut être un bruit de salle. Le logiciel ne reconnaît pas les mots.
+4. Ajoute une tentative interrompue dans **Tentatives**. Le choix de la série RepOne et les numéros des répétitions complètes restent en place.
+5. Pour deux caméras, ouvre **Deux angles**. Sélectionne le même essai dans A et B, puis le même instant dans chaque vue. Lie les images et vérifie le décalage. Les deux appréciations restent distinctes.
+6. **Validation indépendante** fige une seule prédiction par vidéo. Utilise une séance tenue à part. Une autre personne doit lire la vidéo sans les résultats, remplir la grille HTML et enregistrer les réponses JSON. Importe ce fichier dans l’atelier. L’import définitif se fait une seule fois.
+
+L’aide IPF est expérimentale. Rouge indique un risque, ambre un point à vérifier et gris des critères ouverts. Le blanc exige ta revue complète. L’absence d’alerte ne garantit pas la conformité. La précision sportive reste à établir indépendamment.
+
+## Premiers pas
 
 Choisis **English** ou **Français**. La visite guidée présente six étapes. Retrouve-la dans **Menu** avec l’aide, les nouveautés, les crédits et la licence.
 
 - **Décrire la série** indique la date, la charge, le nombre de répétitions, ta perception de l’effort (RPE), la variante et le contexte. Le nom pour RepOne reste indépendant de la variante. Garde une bibliothèque par athlète.
 - **Performance** réunit le profil charge-vitesse, la tendance du maximum estimé et les records et cibles. Essaie le calculateur RPE même sans historique. La plage teste des coefficients de 2 à 4 % par répétition et point de réserve. Vérifie les limites dans « Comprendre les estimations ». Il s’agit de scénarios, sans modification du programme.
-- **IPF** est expérimental. Marque les signaux à l’oreille puis vérifie les alertes. Les cartes indiquent des motifs possibles. Clique sur un horodatage pour retourner à l’image. La qualité et l’angle limitent tes observations. Laisse les points non visibles en suspens.
+- **IPF** est expérimental. Confirme les signaux à l’oreille puis vérifie les alertes. Les cartes indiquent des motifs possibles. Clique sur un horodatage pour retourner à l’image. La qualité et l’angle limitent tes observations. Laisse les points non visibles en suspens.
 - **Exporter** propose aussi 9∶16, 4∶5, 1∶1, 16∶9 et une copie légère. Le MP4 est silencieux et garde l’image entière, avec les tracés choisis. Les visages restent visibles.
 - **Performance → Stockage** libère les copies de lecture sélectionnées. Les vidéos ouvertes et les essais masqués sont exclus. L’atelier conserve une fiche de mesures, les notes et les originaux. Une réouverture recrée la copie de lecture. Garde tes vidéos et ta sauvegarde privée à part.
 
@@ -122,10 +143,10 @@ Pour reconstruire depuis l’archive de sources sous Windows x64, utilise Python
 
 ```powershell
 python -m champion_video.install
-python -m unittest discover -s tests -p test_atelier_video.py
-node --test tests/video_metrics.mjs
+python -m unittest discover -s tests -p "test_atelier*.py"
+node --test tests/video_metrics.mjs tests/video_studio.mjs tests/video_review.mjs
 python -m champion_video
 python champion_video/windows/build.py
 ```
 
-Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/3.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.
+Le constructeur utilise une liste explicite de fichiers. Le ZIP complet est généré dans `dist/Atelier-Video/20.0.0`. Pour une redistribution de l’exécutable, conserve la licence et mets à disposition le code source correspondant selon la GPL. Ne partage jamais ton dossier d’installation.

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 pierremarcgervais-gif
 // SPDX-License-Identifier: GPL-3.0-only
 // An evidence review for one camera. These are hints, not three virtual referees.
-import {criteria,poseAt,bodyAngles,summary,rulebook} from './metrics.js';
+import {criteria,poseAt,bodyAngles,rulebook} from './metrics.js';
+import {assess} from './referee.js';
 import {language,t,formatNumber as fmt} from './language.js';
 const l=(fr,en)=>language()==='en'?en:fr;
 const codes={squat:[2,1,2,2,3],bench:[2,1,1,3,2,2,3],deadlift:[2,2,1,1,3]};
@@ -27,51 +28,16 @@ export function checks(lift){
  return rows;
 }
 function hints(p,r){
- const {lift,points,marks}=p.state,{pts,h}=p.info,e=r.events||{},list=[];
+ const {lift,marks}=p.state,{pts,h}=p.info,e=r.events||{},list=[];
  const add=(key,frame,text,risk=true,timing=false)=>list.push({key:lift+key,frame,text,risk,timing});
- const delay=(key,command,frame,reason)=>{
-  if(Number.isInteger(e[command])&&pts[e[command]]-pts[frame]>.06)add(key,frame,reason+' · '+fmt(pts[e[command]]-pts[frame],2)+' s',true,true);
- };
- if(lift==='bench'||lift==='squat'){
-  const start=lift==='bench'?'start':'squat';
-  delay('signals',start,r.start,l('Descente repérée avant ','Descent marked before ')+command(start));
-  if(pts[r.top]-pts[e.rack]>.06)add('signals',e.rack,l('« Rack » placé avant la fin. Revois les repères.','“Rack” marked before the finish. Check timing.'),true,true);
+ for(const row of assess(p,r).rows){
+  if(row.level!=='red'&&row.level!=='check')continue;
+  const key=row.key.slice(lift.length);
+  const timing=key==='signals'||(lift==='bench'&&key==='3'&&Number.isInteger(e.press)&&pts[e.press]-pts[r.push]>.06)||(lift==='deadlift'&&key==='4');
+  list.push({key:row.key,frame:row.frame,text:row.reason,risk:true,timing,auto:true});
  }
- if(lift==='bench'){
-  delay(3,'press',r.push,l('Montée repérée avant « Press »','Pressing appears to start before “Press”'));
-  if(pts[e.still]-pts[r.push]>.06)add(3,e.still,l('Arrêt marqué après la reprise. Vérifie les images.','Stop marked after the press began. Check the frames.'),true,true);
- }
- if(lift==='deadlift'&&pts[r.top]-pts[e.down]>.06)add(4,e.down,l('« Down » placé avant la fin du tirage. Vérifie le repère.','“Down” marked before the pull ends. Check timing.'),true,true);
- const m=summary(p.state,p.info,r);
- if(m.height&&lift==='deadlift'&&e.down>r.top){
-  const cut=Math.max(5,.06*m.height);
-  for(let f=r.top+1;f<e.down-1;f++){
-   if(!points[f]||!points[f+1]||pts[f]-pts[r.top]>5)break;
-   if(points[f][1]-points[r.top][1]>cut&&points[f+1][1]-points[r.top][1]>cut&&pts[e.down]-pts[f]>.06){
-    add(4,f,l('Descente possible avant « Down ». Vérifie le signal et le suivi.','Possible lowering before “Down”. Check the cue and the track.'));
-    break;
-   }
-  }
- }
- if(lift==='bench'&&points[r.bottom]&&r.push>=r.bottom){
-  let a=r.bottom,b=r.bottom;
-  const near=f=>points[f]&&Math.abs(points[f][1]-points[r.bottom][1])<=Math.max(2,h*.003);
-  while(a>r.start&&near(a-1)&&pts[a]-pts[a-1]<.12)a--;
-  while(b<r.top&&near(b+1)&&pts[b+1]-pts[b]<.12)b++;
-  if(b>a)add(3,a,l('Disque près du point bas','Plate near lowest point')+' · '+fmt(pts[b]-pts[a],2)+' s. '+l('Confirme le contact et l’arrêt.','Check contact and stillness.'),false);
- }
- if(m.height&&r.top>r.push+3){
-  let high=points[r.push][1],start=r.push;
-  for(let i=r.push+1;i<r.top;i++){
-   const y=points[i][1];
-   if(y<high){high=y;start=i}
-   const cut=Math.max(3,.025*m.height);
-   if(high-y< -cut&&points[i+1][1]>high+cut*.75&&pts[i]-pts[start]>.045){
-    add(lift==='bench'?4:lift==='squat'?2:0,i,l('Recul du disque','Plate reversed')+' · '+fmt(y-high,1)+' px. '+(lift==='bench'?l('Vérifie la barre entière.','Check the whole bar.'):lift==='deadlift'?l('Distingue le tassement final.','Rule out settling at lockout.'):l('Vérifie la remontée.','Review the ascent.')));
-    break;
-   }
-  }
- }
+ if(lift==='bench'&&Number.isInteger(e.still)&&pts[e.still]-pts[r.push]>.06)
+  add(3,e.still,l('Arrêt marqué après la reprise. Vérifie les images.','Stop marked after the press began. Check the frames.'),true,true);
  if(lift!=='deadlift'){
   const squat=lift==='squat';
   for(const mark of marks.filter(m=>m.type===(squat?'depth':'elbow')&&m.frame>=r.start&&m.frame<=r.top&&Math.abs(pts[m.frame]-pts[r.bottom])<=.35)){
@@ -104,7 +70,7 @@ export function review(p,r){
  const risks=items.filter(c=>votes[c.key]?.value==='risk');
  const warnings=evidence.filter(e=>e.risk&&(e.timing||!votes[e.key]));
  const reviewed=items.filter(c=>votes[c.key]?.value==='visible').length;
- const status=risks.length?'red':warnings.length?'check':
+ const status=risks.length?'red':warnings.some(e=>!e.auto||e.timing)?'check':
   !missing.length&&items.length&&reviewed===items.length&&r.status==='complete'?'white':'neutral';
  return {items,evidence,missing,risks,warnings,reviewed,status};
 }
@@ -115,12 +81,12 @@ export function platform(p,r,timeLink){
  const events=r.events||{};
  const reasons=risks.map(c=>`<div class="clue">${card(c.code)}<span>${c.title}</span>${timeLink(p,r.assess[c.key].frame)}</div>`).join('');
  const stateText=missing.length?l('Signaux à placer','Missing cues')+' · '+missing.map(command).join(' / '):r.status!=='complete'?l('Confirme la répétition complète dans Repères.','Confirm a complete rep in Markers.'):reviewed!==items.length?l('Vérifie les critères visibles.','Review the visible criteria.'):l('Grille complète et signaux placés.','Checklist complete and cues marked.');
- return `<div class="platform">
+ return `<div class="platform"><h4>${l('Ta revue','Your review')}</h4>
  <div class="ruling ${status}" role="status"><span class="lamp"></span><div><strong>${title}</strong><small>${reviewed} / ${items.length} ${l('conformes','passed')} · ${l('un seul angle','one angle')}</small></div></div>
  <div class="sequence">${commands[p.state.lift].map(k=>`<button data-act="${events[k]!=null?'jump':'signals'}" data-slot="${p.id}" data-f="${events[k]??0}" class="${events[k]!=null?'on':''}">${command(k)} <small>${events[k]!=null?fmt(p.info.pts[events[k]],2)+' s':'＋'}</small></button>`).join('<span>›</span>')}</div>
  ${reasons}${risks.length?'':`<p>${stateText}</p>`}
- ${evidence.map(e=>`<div class="clue ${warnings.includes(e)?'flag':''}">${warnings.includes(e)?card(items.find(c=>c.key===e.key).code):''}<span>${e.text}</span>${timeLink(p,e.frame)}</div>`).join('')}
- <p>${l('Expérimental · L’angle, les repères et la qualité de la vidéo limitent la revue. Les alertes invitent à vérifier. Seule ta grille allume un feu.','Experimental · Camera angle, markers and video quality limit this review. Alerts prompt a check. Only your assessment lights a lamp.')}</p>
+ ${evidence.filter(e=>!e.auto).map(e=>`<div class="clue ${warnings.includes(e)?'flag':''}">${warnings.includes(e)?card(items.find(c=>c.key===e.key).code):''}<span>${e.text}</span>${timeLink(p,e.frame)}</div>`).join('')}
+ <p>${l('Tes réponses restent indépendantes de l’analyse automatique. Clique sur un signal pour placer ou revoir son repère.','Your answers stay separate from the automatic review. Select a cue to place or review its marker.')}</p>
  <details><summary>${l('Comprendre les feux et les cartes','Read the lights and cards')}</summary>
  <p>${l('Rouge si tu signales un risque. Blanc si tu confirmes tous les critères, les signaux et la répétition. Gris si la revue reste ouverte. Une carte indique un motif possible. Aucune décision officielle.','Red for a risk you mark. White requires all checks, cues and a complete rep. Grey means open. A card gives a possible reason. No official decision.')}</p>
  <a href="${rulebook}#page=10" target="_blank" rel="noopener noreferrer">IPF · 2.9 ↗</a></details></div>`;

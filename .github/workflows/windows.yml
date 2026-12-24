@@ -1,0 +1,52 @@
+name: Windows x64
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test analysis and build allowlisted files
+        run: |
+          node --test tests/video_metrics.mjs tests/video_studio.mjs tests/video_review.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -X utf8 champion_video/windows/build.py
+      - name: Exercise a clean installation and run Python tests
+        run: |
+          $file = Get-Item dist/Atelier-Video/20.0.0/*-Windows-x64.exe
+          $test = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'M1 install')
+          $setup = Copy-Item -LiteralPath $file.FullName -Destination $test.FullName -PassThru
+          $result = Start-Process -FilePath $setup.FullName -ArgumentList '--test-install' -WorkingDirectory $test.FullName -WindowStyle Hidden -Wait -PassThru
+          Get-Content -LiteralPath (Join-Path $test.FullName 'verification.txt')
+          if ($result.ExitCode) { throw 'Installation failed' }
+          $runtime = Join-Path $test.FullName 'Essai local/.runtime'
+          foreach ($part in 'video_m1','video_models') {
+            Copy-Item -LiteralPath (Join-Path $runtime $part) -Destination .runtime -Recurse
+          }
+          python -X utf8 -B -m unittest discover -s tests -p "test_atelier*.py"
+      - name: Attest the five distribution files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/Atelier-Video/20.0.0/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Atelier-Video-M1-20
+          path: dist/Atelier-Video/20.0.0/*
+          if-no-files-found: error
+          retention-days: 7
